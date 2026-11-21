@@ -1,0 +1,64 @@
+import os
+D=os.path.dirname(os.path.abspath(__file__))+"/"
+# head.html = <head> + all CSS (extracted from the built v4; the extra CSS below is already inside it)
+head=open(D+"head.html",encoding="utf8").read()
+js="".join(open(D+f,encoding="utf8").read()+"\n" for f in ["1-core.js","2-io.js","3-views.js","4-fin.js","5-reports.js","6-settings.js","7-forms.js","9-bank.js","10-sync.js","11-dash.js","8-boot.js"])
+js=js.replace("__LOGO__","data:image/png;base64,"+open(D+"logo.b64").read())
+def rep(a,b):
+    global js
+    if b in js: return  # already applied in source
+    assert a in js,"MISSING "+a[:60];js=js.replace(a,b,1)
+# fixes
+rep("المحصّل من العميل حتى الآن ${fc(c.cliPaid/(c.sc===\"SAR\"?c.r:1),c.sc)}","المحصّل من العميل حتى الآن ${fc(c.saleN-c.debtNat,c.sc)}")
+rep('root.querySelectorAll("[data-grp]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();','root.querySelectorAll("[data-grp]").forEach(b=>b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();')
+rep('const setRange=','const isoL=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),lastDay=m=>{const[y,mo]=m.split("-").map(Number);return isoL(new Date(y,mo,0))};\nconst setRange=')
+rep('else if(v==="pm"){const p=addM(m,-1);setRange(p+"-01",m+"-01"<=t?new Date(Date.parse(m+"-01T00:00:00")-864e5).toISOString().slice(0,10):t)}','else if(v==="pm"){const p=addM(m,-1);setRange(p+"-01",lastDay(p))}')
+rep('setRange(new Date(Date.parse(t+"T00:00:00")-29*864e5).toISOString().slice(0,10),t)','setRange(isoL(new Date(Date.now()-29*864e5)),t)')
+css="""
+.pg3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}.pc{border:1px solid var(--bd);border-radius:12px;padding:10px;background:var(--card);min-width:0;overflow-wrap:anywhere}.pc b{display:block;font-size:16px;margin:2px 0 4px}
+.kps{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.kps.k2{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.kp{border:1px solid var(--bd);border-radius:12px;padding:8px 10px;background:var(--zb);display:flex;flex-direction:column;gap:2px;min-width:0}.kp b{font-size:17px;font-variant-numeric:tabular-nums}
+.pgb{height:10px;border-radius:99px;background:var(--bd);overflow:hidden;margin:6px 0}.pgb i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--pr2))}.tt{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--bd);padding:8px 0 0;margin-top:8px}
+[hidden]{display:none!important}
+.stg{display:flex;flex-wrap:wrap;gap:8px}.stg .chip{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:99px;padding:8px 14px;font:inherit;cursor:pointer}.stg .chip.on{background:var(--pr2);color:#fff;border-color:var(--pr2)}.stg .chip:disabled{opacity:.6;cursor:default}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px}.strip .card{margin:0;cursor:pointer}
+.al{cursor:pointer;border-inline-start:4px solid var(--bd)}.al.e{border-inline-start-color:var(--bad)}.al.w{border-inline-start-color:var(--gold)}
+.cx td,.oc.cx{opacity:.6}tr.sub td{background:var(--goldbg);font-weight:700}
+.gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}.gg .card{margin:0}.gc,.acc{cursor:pointer}
+.acc .big{font-size:22px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.pg{height:10px;border-radius:99px;background:var(--bd);overflow:hidden;margin:6px 0}.pg i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--pr2));border-radius:99px}
+.qa{justify-content:flex-start;margin:4px 0 6px}.qa .btn{padding:8px 11px;font-size:13.5px}
+.files{display:flex;flex-wrap:wrap;gap:8px}.fl{display:flex;flex-direction:column;align-items:center;gap:4px;width:96px;font-size:11px;text-align:center;word-break:break-word}
+.fl img{width:96px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)}.fi{display:grid;place-items:center;width:96px;height:72px;border-radius:8px;border:1px solid var(--bd);font-size:30px;text-decoration:none}
+.up{display:inline-block;margin-top:8px;cursor:pointer}.warn-b{border-color:var(--gold);background:var(--goldbg)}.sel{user-select:all}
+.rl{display:inline-block;margin-inline-start:6px;padding:3px 10px;border-radius:99px;background:#e5ba8340;font-size:12px;font-weight:700}
+.pills button small{opacity:.7;margin-inline-start:2px}.pay .ac{align-items:center}
+#fQk{min-width:0}
+nav button{font-size:11px;padding:4px 2px}nav button span{font-size:19px}
+@media (max-width:520px){.fb>div{flex:1 1 40%;min-width:0}#qbox{flex-basis:100%}.qa .btn{flex:1 1 calc(50% - 8px)}.strip{grid-template-columns:1fr}}
+"""
+if css.strip() not in head: head=head.replace("</style>",css+"</style>")
+body='''<body>
+<header><div class="w hd"><div class="lg"><img id="logo" alt="شعار جو عمرة" src="data:,"></div><div class="ht"><h1 id="hT">جو عمرة</h1><p>نظام متابعة الطلبات والماليات والتقارير</p><span class="st sv" id="stc"><i></i><b>جارٍ الاتصال…</b></span><span class="rl" id="rlc"></span></div></div></header>
+<div class="w"><div class="fb" id="fbar">
+  <div><label for="fQk">الفترة</label><select id="fQk"><option value="">كل الفترات</option><option value="m">هذا الشهر</option><option value="pm">الشهر الماضي</option><option value="30">آخر 30 يومًا</option><option value="y">هذه السنة</option></select></div>
+  <div><label for="fFrom">من تاريخ</label><input type="date" id="fFrom"></div>
+  <div><label for="fTo">إلى تاريخ</label><input type="date" id="fTo"></div>
+  <div id="qbox"><label for="fQ">بحث</label><input id="fQ" placeholder="رقم / عميل / مورد / مسوق / معتمر"></div>
+  <button class="btn s" id="fClr">مسح</button>
+</div>
+<main id="main"></main></div>
+<button class="btn fab" id="add">＋ طلب جديد</button>
+<nav id="nav">
+  <button data-t="d" class="on"><span>📊</span>اللوحة</button>
+  <button data-t="o"><span>📋</span>الطلبات</button>
+  <button data-t="g"><span>🕋</span>الأفواج</button>
+  <button data-t="f"><span>💰</span>المالية</button>
+  <button data-t="r"><span>📑</span>التقارير</button>
+  <button data-t="s"><span>⚙️</span>الإعدادات</button>
+</nav>
+<div class="toast" id="toast" role="status"></div><div id="dlg"></div><div class="modal" id="m"><div class="sheet" id="sheet"></div></div>
+<script>
+'''
+out=head+body+js+"</script>\n</body>\n</html>\n"
+open(D+"jo-umrah-v4.html","w",encoding="utf8").write(out)
+print("ok",len(out))
