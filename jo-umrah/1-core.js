@@ -18,6 +18,7 @@ const mAr=m=>{try{return new Date(m+"-01T00:00:00").toLocaleDateString("ar-EG",{
 const daysTo=d=>Math.round((Date.parse(d+"T00:00:00")-Date.parse(today()+"T00:00:00"))/864e5);
 const pct=(a,b)=>b?(a/b*100).toFixed(1)+"%":"0%";
 const cls=v=>v>0.5?"bad":"ok";
+const stab=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,k2)=>(a[k2]=v[k2],a),{}):v);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const norm=s=>String(s||"").trim().replace(/\s+/g," ").toLowerCase();
 const addM=(m,k)=>{const[y,mo]=m.split("-").map(Number);const d=new Date(y,mo-1+k,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
@@ -49,7 +50,7 @@ function mergeLists(d){d=clone(d||{});const o={...clone(DEF),...d};o.gen={...DEF
   ["services","suppliers","marketers","sources","expCats","packages","groups"].forEach(k=>{if(!Array.isArray(o[k]))o[k]=clone(DEF[k])});return o}
 
 /* ---------- roles ---------- */
-function myRole(){if(!db||!U)return"admin";if(ME.owner||ME.edit)return"admin";const r=(ROLES.u||{})[ME.id];if(!r)return"pending";if(r.role==="mk"&&!r.mk)return"pending";return ROLE[r.role]?r.role:"pending"}
+function myRole(){if(!db)return"admin";if(!U)return"pending";if(ME.owner||ME.edit)return"admin";const r=(ROLES.u||{})[ME.id];if(!r)return"pending";if(r.role==="mk"&&!r.mk)return"pending";return ROLE[r.role]?r.role:"pending"}
 const can=k=>!!(ROLE[myRole()]||{})[k];
 function syncMe(){const r=(ROLES.u||{})[ME.id];ME.mk=myRole()==="mk"&&r?r.mk:""}
 
@@ -66,7 +67,7 @@ function calc(o){const r=rt(o),pay=o.payments||[],pr=p=>n(p.rate)||r,sc=cc(o.sal
   const E=p=>conv(p.amount,p.cur,"EGP",pr(p)),N=(p,c)=>conv(p.amount,p.cur,c,pr(p));
   const sum=(ts,f)=>pay.reduce((a,p)=>ts.includes(p.type)?a+f(p):a,0);
   const costE=conv(costN,kc,"EGP",r),saleE=conv(saleN,sc,"EGP",r),profit=saleE-costE;
-  const fixc=n(o.mkFix),jo=profit>0?(fixc>0?profit-Math.min(profit,fixc):profit*n(o.joPct)/100):profit,mk=profit>0?profit-jo:0;
+  const fixc=n(o.mkFix),jo=cx?0:profit>0?(fixc>0?profit-Math.min(profit,fixc):profit*n(o.joPct)/100):profit,mk=!cx&&profit>0?profit-jo:0;
   const cs=sum(["c_sup"],E),cj=sum(["c_jo"],E),js=sum(["jo_sup"],E),jm=sum(["jo_mk"],E),jcl=sum(["jo_cli"],E),sjo=sum(["sup_jo"],E),scl=sum(["sup_cli"],E);
   const cliNat=sum(["c_sup","c_jo"],p=>N(p,sc))-sum(["jo_cli","sup_cli"],p=>N(p,sc));
   const supNat=sum(["c_sup","jo_sup"],p=>N(p,kc))-sum(["sup_jo","sup_cli"],p=>N(p,kc));
@@ -84,9 +85,10 @@ const VO=()=>can("all")?orders:orders.filter(o=>o.marketer&&o.marketer===ME.mk);
 const inRange=d=>(!F.from||d>=F.from)&&(!F.to||d<=F.to);
 const filtAll=()=>VO().filter(o=>inRange(o.date||""));
 const filt=()=>filtAll().filter(LIVE);
-function S(list){const t={n:0,q:0,cx:0,pax:0,sale:0,cost:0,profit:0,jo:0,mk:0,cs:0,cj:0,js:0,jm:0,cash:0,fxd:0,debt:0,cred:0,supDue:0,supOver:0,mkDue:0};
-  list.forEach(o=>{if(!LIVE(o)){t.q++;return}const c=C(o);if(isC(o))t.cx++;else{t.n++;t.pax+=paxOf(o)}
-    t.sale+=c.saleE;t.cost+=c.costE;["profit","jo","mk","cs","cj","js","jm","cash","fxd"].forEach(k=>t[k]+=c[k]);
+function S(list){const t={n:0,q:0,cx:0,pax:0,sale:0,cost:0,profit:0,jo:0,mk:0,cs:0,cj:0,js:0,jm:0,jcl:0,sjo:0,scl:0,cash:0,fxd:0,debt:0,cred:0,supDue:0,supOver:0,mkDue:0};
+  list.forEach(o=>{if(!LIVE(o)){t.q++;return}const c=C(o);/* الملغي: خارج المبيعات والأرباح، لكن دفعاته ومديونياته تبقى في الأرصدة */
+    if(isC(o))t.cx++;else{t.n++;t.pax+=paxOf(o);t.sale+=c.saleE;t.cost+=c.costE;["profit","jo","mk","fxd"].forEach(k=>t[k]+=c[k])}
+    ["cs","cj","js","jm","jcl","sjo","scl","cash"].forEach(k=>t[k]+=c[k]);
     if(c.debt>0)t.debt+=c.debt;else t.cred-=c.debt;if(c.supDue>0)t.supDue+=c.supDue;else t.supOver-=c.supDue;if(c.mkDue>0)t.mkDue+=c.mkDue});return t}
 function agg(list,kf){const m={};list.forEach(o=>{const k=kf(o)||UNK;(m[k]=m[k]||[]).push(o)});return Object.keys(m).sort().map(k=>({k,list:m[k],...S(m[k])}))}
 
@@ -108,6 +110,7 @@ function moves(){const m=[],fx=n(lists.fx.rate);
   const add=(a,d,amt,cur,rate,desc,ref,kind,t,o,w)=>{a=a||UNK;const r=n(rate)||fx;m.push({a,d:d||"",v:conv(amt,cur,acCur(a),r),e:conv(amt,cur,"EGP",r),desc,ref:ref||"",kind,t,o,w})};
   orders.forEach(o=>(o.payments||[]).forEach(p=>{const s=CASH[p.type];if(s)add(p.source,p.date,s*n(p.amount),p.cur,n(p.rate)||rt(o),PT[p.type]+" · "+(o.client||""),o.id,"pay")}));
   ST.expenses.forEach(x=>add(x.source,x.date,-n(x.amount),x.cur,x.rate,"مصروف: "+x.cat+(x.note?" — "+x.note:""),"","exp"));
+  ST.bulk.forEach(b=>{const cr=n(b.credit);if(cr>0.004)add(b.source,b.date,-cr,b.cur,b.rate,"دفعة مقدّمة غير مخصصة لـ "+(b.party||""),b.id,"bulk")});
   ST.transfers.forEach(t=>{add(t.from,t.date,-n(t.amount),acCur(t.from),1,"تحويل إلى "+t.to+(t.note?" — "+t.note:""),t.id,"tf",t,t.to,n(t.amountTo));add(t.to,t.date,n(t.amountTo),acCur(t.to),1,"تحويل من "+t.from+(t.note?" — "+t.note:""),t.id,"tf",t,t.from,n(t.amount))});
   return m.sort((a,b)=>a.d.localeCompare(b.d))}
 function accounts(){const M=moves(),names=[...new Set([...lists.sources,...M.map(x=>x.a)])];
@@ -119,7 +122,7 @@ function accounts(){const M=moves(),names=[...new Set([...lists.sources,...M.map
 /* لكل صاحب حساب شخصي وعملة: الرصيد = صافي أموال الشركة عنده (+ عليه للشركة / − مستحق له على الشركة)،
    وتُحسب القيمة الدفترية بالجنيه بمتوسط سعر الإثبات لقياس فرق العملة المحقَّق عند التسوية. */
 let _PL=null,_PLk="";
-function partnerLedger(){const M=moves(),fx=n(lists.fx.rate)||1,key=M.length+"|"+fx+"|"+JSON.stringify(lists.meta.sources||{});if(_PL&&_PLk===key)return _PL;
+function partnerLedger(){const M=moves(),fx=n(lists.fx.rate)||1,key=M.map(x=>x.a+"~"+x.d+"~"+r2(x.v)+"~"+r2(x.e)+"~"+(x.w||"")+"~"+x.kind).join("|")+"|"+fx+"|"+JSON.stringify(lists.meta.sources||{});if(_PL&&_PLk===key)return _PL;
   const L={},ev=[],accs={};
   M.forEach(x=>{if(x.a===UNK||acKind(x.a)!=="pr")return;const cu=acCur(x.a),k=acOwner(x.a)+"|"+cu,r=L[k]=L[k]||{owner:acOwner(x.a),cur:cu,bal:0,bk:0,accts:[]};if(!r.accts.includes(x.a))r.accts.push(x.a);
     if(x.kind==="tf"){const oc=acKind(x.o)==="co"&&cu!=="EGP"&&acCur(x.o)==="EGP",avg=r.bal?r.bk/r.bal:fx,v=x.v,cl=(r.bal&&Math.sign(v)!==Math.sign(r.bal))?Math.min(Math.abs(v),Math.abs(r.bal)):0,rem=Math.abs(v)-cl,imp=oc&&v?Math.abs(x.w/v):fx;

@@ -141,6 +141,15 @@ function allocPlan(type,party,amount,cur,rate){let left=n(amount);const plan=[];
     const need=type==="sup"?(c.supDueNat>0.5?conv(c.supDueNat,c.kc,cur,r):0):(c.mkDue>0.5?conv(c.mkDue,"EGP",cur,r):0);if(need<=0)continue;
     const x=r2(Math.min(left,need));plan.push({o,amt:x,r});left-=x}
   return{plan,left:r2(Math.max(left,0))}}
+/* تنفيذ دفعة مجمّعة: يُحفظ سجلها أولًا (فتبقى قابلة للإلغاء دائمًا) ثم تُوزَّع على الطلبات؛ ما يتعذر توزيعه يبقى رصيدًا على الحساب */
+async function bulkExec(b,plan,left,src){b.alloc=plan.map(x=>({o:x.o.id,amt:x.amt}));b.credit=left;
+  if(!await put("bulk",b,"دفعة مجمّعة "+fc(b.amount,b.cur)+" لـ "+b.party))return false;
+  const done=[];let miss=0;
+  for(const x of plan){const cur=orders.find(o=>o.id===x.o.id);if(!cur){miss+=x.amt;continue}const o=clone(cur);
+    o.payments=[...(o.payments||[]),{id:uid(),type:b.type==="sup"?"jo_sup":"jo_mk",amount:x.amt,cur:b.cur,rate:b.cur==="SAR"?b.rate:x.r,date:b.date,source:b.source,bulk:b.id,note:b.note||""}];
+    logE(o,"دفعة مجمّعة "+fc(x.amt,b.cur)+(src?" ("+src+")":""));if(await save(o))done.push({o:o.id,amt:x.amt});else miss+=x.amt}
+  if(miss>0.004){b.alloc=done;b.credit=r2(left+miss);await put("bulk",b);toast("تعذر توزيع "+fc(miss,b.cur)+" على بعض الطلبات — بقي رصيدًا على الحساب",1)}
+  return true}
 function fBulk(){const L=ST.bulk.filter(b=>inRange(b.date||"")).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),w=can("finW");
   $("fin").innerHTML=`<div class="card"><b>💸 الدفعات المجمّعة</b><div class="mu" style="margin-top:4px;line-height:1.8">سجّل مبلغًا واحدًا لمورد أو مسوق، ويوزّعه النظام تلقائيًا على أقدم المستحقات طلبًا بطلب. ما يزيد يبقى رصيدًا على الحساب في كشفه.</div>${w?'<button class="btn" id="bkA" style="margin-top:8px">＋ دفعة مجمّعة</button>':""}</div>
   ${L.map(b=>`<div class="card"><div class="row"><b>${b.type==="sup"?"🏢 مورد":"🤝 مسوق"}: ${esc(b.party)}</b><b>${fc(b.amount,b.cur)}</b></div><div class="mu">${dAr(b.date)}${b.source?" · من "+esc(b.source):""}${b.note?" · "+esc(b.note):""}</div>
@@ -167,6 +176,4 @@ function bulkForm(){const b={id:"B"+uid(),type:"sup",party:lists.suppliers[0]||"
     if(!b.party)return toast("اختر الجهة",1);if(!(b.amount>0))return toast("أدخل المبلغ",1);
     const{plan,left}=allocPlan(b.type,b.party,b.amount,b.cur,b.rate);
     if(!await ask(`توزيع ${fc(b.amount,b.cur)} على ${plan.length} طلب${left>0?` ويبقى ${fc(left,b.cur)} رصيدًا على الحساب`:""}؟`,{ok:"تأكيد"}))return;
-    b.alloc=[];for(const x of plan){const o=clone(x.o);o.payments=[...(o.payments||[]),{type:b.type==="sup"?"jo_sup":"jo_mk",amount:x.amt,cur:b.cur,rate:b.cur==="SAR"?b.rate:x.r,date:b.date,source:b.source,bulk:b.id,note:b.note}];
-      logE(o,"دفعة مجمّعة "+fc(x.amt,b.cur));if(!await save(o))return;b.alloc.push({o:o.id,amt:x.amt})}
-    b.credit=left;if(await put("bulk",b,"دفعة مجمّعة "+fc(b.amount,b.cur)+" لـ "+b.party)){close();toast("تم توزيع الدفعة ✓")}}}
+    if(await bulkExec(b,plan,left)){close();toast("تم توزيع الدفعة ✓")}}}

@@ -1,5 +1,5 @@
 /* ---------- status / toast / dialogs ---------- */
-const ST_T={ok:"محفوظ سحابيًا",off:"غير متصل — بيانات مؤقتة",sv:"جارٍ الحفظ…"};
+const ST_T={ok:"محفوظ سحابيًا",off:"غير متصل — بيانات مؤقتة",sv:"جارٍ الحفظ…",err:"لم يُحفظ آخر تعديل — تحقق من الاتصال"};
 function setSt(k){const e=$("stc");if(!e)return;e.className="st "+k;e.querySelector("b").textContent=ST_T[k]||k}
 function toast(t,err,act){const e=$("toast");e.className="toast"+(err?" err":"");e.textContent="";e.append(String(t));
   if(act){const b=document.createElement("button");b.textContent=act.l;b.onclick=()=>{e.style.display="none";act.f()};e.append(b)}
@@ -19,24 +19,25 @@ const closedAt=()=>lists.gen.closedUntil||"";
 async function closedOK(hit,what){const cu=closedAt();if(!cu||!hit)return true;
   if(myRole()!=="admin"){toast("الفترة مقفلة حتى "+dAr(cu)+" — لا يمكن "+what+". اطلب من المدير.",1);return false}
   if(!await ask("الفترة مقفلة حتى "+dAr(cu)+".\nهل تريد "+what+" كإجراء استثنائي؟ سيُسجَّل في سجل النشاط.",{danger:1,ok:"تعديل استثنائي"}))return false;logW("إجراء استثنائي في فترة مقفلة: "+what);return true}
-function orderLocked(o){const cu=closedAt();if(!cu)return false;const old=orders.find(x=>x.id===o.id);
-  if(!old)return(o.date||"")<=cu;
-  if((old.date||"")>cu&&(o.date||"")>cu)return false;
-  const strip=x=>{const y={...x};delete y.payments;delete y.log;delete y.stg;return JSON.stringify(y)},op=old.payments||[],np=o.payments||[];
-  if(strip(old)!==strip(o))return true;
-  if(np.length<op.length||op.some((p,i)=>JSON.stringify(p)!==JSON.stringify(np[i])))return true;
-  return np.slice(op.length).some(p=>(p.date||"")<=cu)}
+function orderLocked(o){const cu=closedAt();if(!cu)return false;const old=orders.find(x=>x.id===o.id),np=o.payments||[];
+  if(!old)return(o.date||"")<=cu||np.some(p=>rowLocked(p.date));
+  const strip=x=>{const y={...x};delete y.payments;delete y.log;delete y.stg;return stab(y)},op=old.payments||[];
+  /* بيانات الطلب نفسه: مقفلة إن كان تاريخه القديم أو الجديد داخل الفترة المقفلة */
+  if(((old.date||"")<=cu||(o.date||"")<=cu)&&strip(old)!==strip(o))return true;
+  /* الدفعات: أي دفعة أُضيفت أو حُذفت أو عُدّلت وتاريخها (قبل أو بعد) داخل الفترة المقفلة — مهما كان تاريخ الطلب */
+  const ok=op.map(stab),nk=np.map(stab),gone=op.filter((p,i)=>!nk.includes(ok[i])),added=np.filter((p,i)=>!ok.includes(nk[i]));
+  return[...gone,...added].some(p=>rowLocked(p.date))}
 const rowLocked=(d)=>{const cu=closedAt();return !!cu&&!!d&&d<=cu};
 async function save(o,msg){if(!await closedOK(orderLocked(o),"تعديل الطلب "+o.id))return false;setSt("sv");
-  try{if(db)await db.collection("orders").doc(o.id).set(o)}catch(e){setSt("ok");toast("تعذر الحفظ ("+((e&&(e.code||e.message))||"؟")+"): تحقق من صلاحيتك أو من الاتصال",1);return false}
+  try{if(db)await db.collection("orders").doc(o.id).set(o)}catch(e){setSt("err");toast("تعذر الحفظ ("+((e&&(e.code||e.message))||"؟")+"): تحقق من صلاحيتك أو من الاتصال",1);return false}
   const i=orders.findIndex(x=>x.id===o.id);if(i<0)orders.push(o);else orders[i]=o;CC=new WeakMap();setSt(db?"ok":"off");if(msg)logW(msg,o.id);render();return true}
 async function put(col,o,msg){if(col!=="trash"&&col!=="bank"){const old=(ST[col]||[]).find(x=>x.id===o.id);if(!await closedOK(rowLocked(o.date)||(old&&rowLocked(old.date)),"حفظ سجل بتاريخ داخل فترة مقفلة"))return false}setSt("sv");
-  try{if(db)await db.collection(col).doc(o.id).set(o)}catch(e){setSt("ok");toast("تعذر الحفظ ("+((e&&(e.code||e.message))||"؟")+"): تحقق من صلاحيتك أو من الاتصال",1);return false}
+  try{if(db)await db.collection(col).doc(o.id).set(o)}catch(e){setSt("err");toast("تعذر الحفظ ("+((e&&(e.code||e.message))||"؟")+"): تحقق من صلاحيتك أو من الاتصال",1);return false}
   const A=ST[col],i=A.findIndex(x=>x.id===o.id);if(i<0)A.push(o);else A[i]=o;setSt(db?"ok":"off");if(msg)logW(msg,o.id);render();return true}
 async function del(col,id,msg){if(col!=="trash"&&col!=="orders"){const old=(ST[col]||[]).find(x=>x.id===id);if(old&&!await closedOK(rowLocked(old.date),"حذف سجل داخل فترة مقفلة"))return false}if(col==="orders"){const old=orders.find(x=>x.id===id);if(old&&!await closedOK(rowLocked(old.date)||(old.payments||[]).some(p=>rowLocked(p.date)),"حذف الطلب "+id))return false}setSt("sv");
-  try{if(db)await db.collection(col).doc(id).delete()}catch(e){setSt("ok");toast("تعذر الحذف: تحقق من صلاحيتك",1);return false}
+  try{if(db)await db.collection(col).doc(id).delete()}catch(e){setSt("err");toast("تعذر الحذف: تحقق من صلاحيتك",1);return false}
   if(col==="orders")orders=orders.filter(x=>x.id!==id);else ST[col]=ST[col].filter(x=>x.id!==id);setSt(db?"ok":"off");if(msg)logW(msg,id);render();return true}
-async function saveLists(msg){setSt("sv");try{if(db)await db.doc("settings/lists").set(lists)}catch(e){toast("تعذر حفظ الإعدادات ("+((e&&(e.code||e.message))||"؟")+")",1)}setSt(db?"ok":"off");if(msg)logW(msg);render()}
+async function saveLists(msg){setSt("sv");try{if(db)await db.doc("settings/lists").set(lists)}catch(e){setSt("err");toast("تعذر حفظ الإعدادات ("+((e&&(e.code||e.message))||"؟")+") — لم يُحفظ التعديل",1);render();return false}setSt(db?"ok":"off");if(msg)logW(msg);render();return true}
 function logW(x,ref){const e={t:new Date().toISOString(),who:ME.id||"",x:String(x),ref:ref||""};LOGS.unshift(e);if(db)db.collection("logs").add(e).catch(()=>{})}
 function logE(o,x){(o.log=o.log||[]).push({t:new Date().toLocaleString("ar-EG"),x,who:ME.id||""});o.log=o.log.slice(-40)}
 function nextId(){const p=lists.gen.prefix||"JU",all=[...orders,...ST.trash],m=all.reduce((a,o)=>Math.max(a,parseInt(String(o.id).replace(/\D/g,""))||0),0);return p+"-"+String(m+1).padStart(4,"0")}

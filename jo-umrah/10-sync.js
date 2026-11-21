@@ -50,20 +50,21 @@ async function syncFetch(){const mcp=await claude.use("mcp");if(!mcp)throw{code:
   throw last}
 async function syncRun(){if(SYNC.busy)return;SYNC.busy=1;const b=$("sy");if(b){b.disabled=true;b.textContent="⏳ جارٍ المزامنة…"}
   try{const rows=await syncFetch(),X=rows.map(syncMap).filter(x=>x.date>=syncFrom()),have=new Map(orders.filter(o=>o.plat&&o.plat.no).map(o=>[o.plat.no,o]));
-    const nw=[],chg=[];X.forEach(x=>{const o=have.get(x.no);if(!o)nw.push(x);else{const d=syncDiff(o,x);if(d.length)chg.push({o,x,d})}});
+    const inTrash=new Map(ST.trash.filter(o=>o.plat&&o.plat.no).map(o=>[o.plat.no,o])),trashed=[];
+    const nw=[],chg=[];X.forEach(x=>{const o=have.get(x.no);if(!o){if(inTrash.has(x.no))trashed.push(inTrash.get(x.no));else nw.push(x)}else{const d=syncDiff(o,x);if(d.length)chg.push({o,x,d})}});
     const seen=new Set(X.map(x=>x.no)),gone=orders.filter(o=>o.plat&&o.plat.no&&(o.date||"")>=syncFrom()&&!seen.has(o.plat.no));
     const fill=X.filter(x=>x.supplier&&!x.supNew&&x.comp&&!supMeta(x.supplier).company&&x.comp!==x.supplier);
     if(fill.length){fill.forEach(x=>{(lists.meta.suppliers=lists.meta.suppliers||{})[x.supplier]=Object.assign({},supMeta(x.supplier),{company:x.comp})});await saveLists("مزامنة لافابل: أسماء شركات الموردين")}
     try{localStorage.setItem("jsync",new Date().toLocaleString("ar-EG"))}catch(e){}
-    if(!nw.length&&!chg.length&&!gone.length){toast("لا جديد — الطلبات متطابقة مع لافابل ("+X.length+" طلب)");return}
-    await syncDlg(nw,chg,gone,X.length)}
+    if(!nw.length&&!chg.length&&!gone.length){toast("لا جديد — الطلبات متطابقة مع لافابل ("+X.length+" طلب)"+(trashed.length?" · "+trashed.length+" في سلة المحذوفات لم تُستورد":""));return}
+    await syncDlg(nw,chg,gone,X.length,trashed)}
   catch(e){toast(syncErr(e),1)}
   finally{SYNC.busy=0;if(F.tab==="o"||document.getElementById("sy"))render()}}
-async function syncDlg(nw,chg,gone,total){
+async function syncDlg(nw,chg,gone,total,trashed){trashed=trashed||[];
   const cb=(id,on,t)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-weight:400"><input type="checkbox" id="${id}" ${on?"checked":""} style="width:auto;margin-top:4px"><span>${t}</span></label>`;
   const nHtml=nw.length?`<b>🆕 طلبات جديدة (${nw.length})</b>`+nw.map((x,i)=>cb("sn"+i,1,`${esc(x.client)} · ${esc(x.service)} · ${dSh(x.date)}<br><span class="mu">بيع ${nf(x.sale)} · تكلفة ${nf(x.cost)} · ${esc(x.supplier?supFull(x.supplier):"⚠️ بدون مورد")} · ${esc(x.marketer||"—")}${x.supNew||x.mkNew?" · سيُضاف إلى القوائم: "+[x.supNew?x.supplier:"",x.mkNew?x.marketer:""].filter(Boolean).map(esc).join("، "):""}</span>`)).join(""):"";
   const cHtml=chg.length?`<b style="display:block;margin-top:10px">✏️ طلبات تغيّرت على المنصة (${chg.length})</b>`+chg.map((c,i)=>`<div style="margin:6px 0"><b>${esc(c.o.id)}</b> · ${esc(c.o.client)}`+c.d.map((z,j)=>cb(`sc${i}_${j}`,z.on,`${esc(z.l)}: <s>${esc(typeof z.a==="number"?nf(z.a):z.a||"—")}</s> ← <b>${esc(typeof z.b==="number"?nf(z.b):z.b||"—")}</b>`)).join("")+`</div>`).join(""):"";
-  const gHtml=gone.length?`<div class="mu" style="margin-top:10px">⚠️ غير موجودة الآن على المنصة (لم تُمسّ): ${gone.map(o=>esc(o.id)).join("، ")}</div>`:"";
+  const gHtml=(gone.length?`<div class="mu" style="margin-top:10px">⚠️ غير موجودة الآن على المنصة (لم تُمسّ): ${gone.map(o=>esc(o.id)).join("، ")}</div>`:"")+(trashed.length?`<div class="mu" style="margin-top:10px">🗑 موجودة في سلة المحذوفات فلم تُستورد من جديد: ${trashed.map(o=>esc(o.id)+" · "+esc(o.client||"")).join("، ")} — استرجعها من الإعدادات ← السلة إن أردتها.</div>`:"");
   const r=await dlgOpen(`<div class="dm"><b>🔄 نتيجة المزامنة مع لافابل</b><div class="mu">فُحص ${total} طلبًا منذ ${dSh(syncFrom())}. القراءة فقط — لا يُكتب شيء في لافابل. ما تلغي تحديده لن يُطبّق.</div></div><div style="max-height:55vh;overflow:auto;margin:8px 0">${nHtml}${cHtml}${gHtml}</div><div class="row"><button class="btn s" id="dn">إغلاق</button>${nw.length||chg.length?'<button class="btn" id="dy">تطبيق المحدد</button>':""}</div>`,
     done=>{$("dn").onclick=()=>done(null);const y=$("dy");if(y)y.onclick=()=>done({nw:nw.filter((x,i)=>$("sn"+i).checked),ch:chg.map((c,i)=>({c,keys:c.d.filter((z,j)=>$("sc"+i+"_"+j).checked).map(z=>z.k)})).filter(z=>z.keys.length)})});
   if(!r)return;let a=0,u=0;

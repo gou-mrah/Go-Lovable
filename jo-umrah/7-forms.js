@@ -12,10 +12,11 @@ const svcIcon=s=>((lists.meta.services||{})[s]||{}).icon||(Object.entries(ICON).
 let W=null;
 function form(id,dup){if(!can("w"))return;const ex=orders.find(x=>x.id===id),base=ex?clone(ex):{date:today(),joPct:n(lists.gen.defPct)||65,payments:[],pax:1};
   base.meta=base.meta||{};if(ex&&!Object.keys(base.meta).length&&base.details)base.meta.note=base.details;
+  if(ex&&base.travel&&!base.meta.travel&&!base.meta.dep){const tf=tplFor(base.service).map(f=>f[0]);if(tf.includes("travel"))base.meta.travel=base.travel;else if(tf.includes("dep"))base.meta.dep=base.travel}
   base.costCur=cc(base.costCur);base.saleCur=cc(base.saleCur);base.status=base.status||"جديد";if(!n(base.rate))base.rate=n(lists.fx.rate);base.travelers=base.travelers||[];
-  if(dup&&ex){base.payments=[];base.date=today();base.rate=n(lists.fx.rate);base.status="جديد";base.log=[];base.files=[];base.cancel=null;base.rseq=0;base.due=""}
+  if(dup&&ex){base.payments=[];base.date=today();base.rate=n(lists.fx.rate);base.status="جديد";base.log=[];base.files=[];base.cancel=null;base.rseq=0;base.due="";delete base.plat;delete base.inst;delete base.stg}
   if(can("own"))base.marketer=ME.mk;
-  W={edit:!!ex&&!dup,o:base,step:1,pt:0,pay:{c_sup:"",c_jo:"",c_sup_cur:"EGP",c_jo_cur:"EGP",date:today(),source:base.source||""}};if(!W.edit)base.id=nextId();
+  W={edit:!!ex&&!dup,orig:ex&&!dup?clone(ex):null,o:base,step:1,pt:0,pay:{c_sup:"",c_jo:"",c_sup_cur:"EGP",c_jo_cur:"EGP",date:today(),source:base.source||""}};if(!W.edit)base.id=nextId();
   open(`<div class="row"><b id="wt"></b><button class="btn s" id="x">إغلاق</button></div><div id="prog"></div><div id="wz"></div>
   <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn s" id="wb">→ السابق</button><button class="btn" id="wn" style="flex:1"></button></div>`);
   $("x").onclick=close;$("wb").onclick=()=>{W.step--;step()};$("wn").onclick=next;step()}
@@ -29,7 +30,7 @@ function fld(f){const v=W.o.meta[f[0]]??"",t=f[2]||"text",full=f[0]==="free"?' s
   const inp=t.startsWith("sel:")?`<select id="m_${f[0]}" data-m="${f[0]}">${opts(t.slice(4).split(","),v,1)}</select>`:`<input id="m_${f[0]}" data-m="${f[0]}" type="${t}" ${t==="number"?'inputmode="numeric" min="0"':""} value="${esc(v)}">`;
   return`<div${full}><label for="m_${f[0]}">${f[1]}</label>${inp}</div>`}
 function s1(){const o=W.o,pk=lists.packages.filter(p=>p.service===o.service),G=lists.groups.filter(g=>g.id===o.group||!g.date||daysTo(g.date)>=0);
-  return`<label>اختر الخدمة</label><div class="svg">${lists.services.map(s=>`<button type="button" class="svb ${o.service===s?"on":""}" data-svc="${esc(s)}"><span>${svcIcon(s)}</span>${esc(s)}</button>`).join("")}</div>
+  return`<label>اختر الخدمة</label><div class="svg">${lists.services.map(s=>`<button type="button" class="svb ${o.service===s?"on":""}" data-svc="${esc(s)}"><span>${esc(svcIcon(s))}</span>${esc(s)}</button>`).join("")}</div>
   <div class="two"><div><label for="w_date">تاريخ الطلب</label><input id="w_date" type="date" data-w="date" value="${o.date}"></div><div><label for="w_pax">عدد المعتمرين / الأفراد</label><input id="w_pax" type="number" min="1" inputmode="numeric" data-w="pax" value="${esc(o.pax||1)}"></div></div>
   ${o.service?`${pk.length?`<label for="w_pkg">الباقة (تملأ الأسعار تلقائيًا)</label><select id="w_pkg" data-pk>${opts(pk.map(p=>[p.id,p.name]),o.pkg,1)}</select>`:""}
   ${G.length?`<label for="w_group">الفوج</label><select id="w_group" data-w="group">${opts(G.map(g=>[g.id,g.name+" · "+dSh(g.date)]),o.group,1)}</select>`:""}
@@ -102,7 +103,12 @@ async function next(){if(saving)return;const o=W.o,s=W.step;
   if(s<4){W.step++;step();return}
   const t=tplFor(o.service),parts=t.map(f=>o.meta[f[0]]?(f[0]==="free"?o.meta[f[0]]:f[1]+": "+o.meta[f[0]]):"").filter(Boolean);if(o.meta.note)parts.push(o.meta.note);
   const out={...o,mkFix:n(o.mkFix),client:(o.client||"").trim(),details:parts.length?parts.join(" · "):o.details||"",cost:n(o.cost),sale:n(o.sale),joPct:n(o.joPct),rate:n(o.rate)||n(lists.fx.rate),costCur:cc(o.costCur),saleCur:cc(o.saleCur),status:o.status||"جديد",pax:Math.max(1,n(o.pax)||1)};
-  out.travel=(o.meta.travel||o.meta.dep||((grp(o.group)||{}).date)||"");
+  const tf=tplFor(o.service).map(f=>f[0]);out.travel=(o.meta.travel||o.meta.dep||((grp(o.group)||{}).date)||(tf.includes("travel")||tf.includes("dep")?"":o.travel)||"");
+  if(W.edit){const cur=orders.find(x=>x.id===out.id);if(cur){
+    /* النموذج لا يعدّل الدفعات والمرفقات والمراحل: تؤخذ من أحدث نسخة حتى لا تضيع إضافات مستخدم آخر */
+    ["payments","files","stg","inst","plat","rseq","cancel","log"].forEach(k=>{if(k in cur)out[k]=clone(cur[k]);else delete out[k]});
+    const core=x=>{const y={...x};["payments","files","stg","inst","plat","rseq","cancel","log"].forEach(k=>delete y[k]);return stab(y)};
+    if(W.orig&&core(cur)!==core(W.orig)&&!await ask("عدّل مستخدم آخر بيانات هذا الطلب أثناء تعديلك.\nحفظ تعديلاتك فوق تعديله؟ (الدفعات والمرفقات محفوظة في الحالتين)",{ok:"حفظ تعديلاتي"}))return}}
   saving=true;try{if(!W.edit){out.id=await freshId();["c_sup","c_jo"].forEach(k=>{if(n(W.pay[k])>0){const p={type:k,amount:n(W.pay[k]),cur:cc(W.pay[k+"_cur"]),rate:out.rate,date:W.pay.date,source:W.pay.source};if(k==="c_jo"){out.rseq=(out.rseq||0)+1;p.no=out.id+"-R"+out.rseq}out.payments=[...(out.payments||[]),p]}})}
     logE(out,W.edit?"تعديل بيانات الطلب":"إنشاء الطلب");if(!await save(out,(W.edit?"تعديل الطلب ":"إنشاء الطلب ")+out.id+" · "+out.client))return;close();toast(W.edit?"تم حفظ التعديلات ✓":isQ(out)?"تم حفظ عرض السعر ✓":"تمت إضافة الطلب ✓")}finally{saving=false}}
 
@@ -122,13 +128,13 @@ function sumView(o,c,sar,pays){const fin=can("fin"),mkm=((lists.meta.marketers||
    <div class="kps k2">${P("على العميل (متبقي)",c.debt<-0.5?fm(-c.debt)+" استرداد":fm(c.debt),c.debt>0.5?"bad":"ok")}${fin?P("مستحق للمورد",c.supDue<-0.5?fm(-c.supDue)+" لنا":fm(c.supDue),c.supDue>0.5?"bad":"ok",c.kc==="SAR"?fc(c.supDueNat,"SAR"):""):""}${P("مستحق للمسوق",c.mkDue<-0.5?"زيادة "+fm(-c.mkDue):fm(c.mkDue),c.mkDue>0.5?"bad":"ok")}${fin?P("رصيد نقدي لدى جو عمرة",fm(c.cash),c.cash<-0.5?"bad":""):""}</div>
    ${fin?`<div class="tt"><span>إجمالي المستحقات المطلوب سدادها (المورد + المسوق)</span><b>${fm(dueSup+dueMk)}</b></div><div class="tt"><span>ربح جو عمرة بعد الجميع</span><b class="ok">${fm(c.jo)}</b></div>`:""}${Math.abs(c.fxd)>0.5&&fin?`<div class="mu">فروق العملة: ${fm(c.fxd)}</div>`:""}</div>`;
   return parties+kp+pay+debts}
-function detail(id){const o0=orders.find(x=>x.id===id);if(!o0)return;const o=clone(o0);const c=C(o),pays=o.payments||[],sar=c.kc==="SAR"||c.sc==="SAR"||pays.some(p=>p.cur==="SAR"),st=o.status||"جديد",w=can("w");
+function detail(id){const o0=orders.find(x=>x.id===id);if(!o0)return;const o=clone(o0),snap=stab(o0),sv=async m=>{const cur=orders.find(x=>x.id===id);if(cur&&stab(cur)!==snap){toast("عدّل مستخدم آخر هذا الطلب للتو — فُتح بأحدث نسخة، أعد المحاولة",1);detail(id);return false}return save(o,m)};const c=C(o),pays=o.payments||[],sar=c.kc==="SAR"||c.sc==="SAR"||pays.some(p=>p.cur==="SAR"),st=o.status||"جديد",w=can("w");
   const am=(v,cu,e)=>fc(v,cu)+(cc(cu)==="SAR"?` ≈ ${fm(e)}`:""),bal=(a,b,v)=>[v<-0.5?b:a,fm(Math.abs(v)),v>0.5?"bad":"ok"];
   const rows=[[isC(o)?"رسوم الإلغاء على العميل":"سعر البيع",am(c.saleN,c.sc,c.saleE)],[isC(o)?"غرامة المورد":"التكلفة",am(c.costN,c.kc,c.costE)],...(sar?[["سعر الصرف المثبّت",nf4(c.r)]]:[]),["الربح الكلي",fm(c.profit)],["ربح جو عمرة ("+o.joPct+"%)",fm(c.jo)],["ربح المسوق",fm(c.mk)],["المحصّل من العميل",fm(c.cliPaid)],...(Math.abs(c.fxd)>0.5?[["فروق العملة",fm(c.fxd)]]:[])];
   const rows2=[bal("مديونية العميل","مستحق استرداد للعميل",c.debt),bal("مستحق للمورد","مستحق استرداد من المورد",c.supDue),...(c.kc==="SAR"?[["مستحق للمورد بالريال",fc(c.supDueNat,"SAR"),c.supDueNat>0.5?"bad":"ok"]]:[]),bal("مستحق للمسوق","زيادة مصروفة للمسوق",c.mkDue)];
   const t=trv(o),g=grp(o.group),files=o.files||[];
   open(`<div class="row"><b>${esc(o.id)} · ${esc(o.client)}</b><button class="btn s" id="x">إغلاق</button></div>
-  <div class="row" style="align-items:flex-start"><span class="mu" style="flex:1;min-width:0">${svcIcon(o.service)} ${esc(o.service)} — ${esc(o.details)}<br>📅 ${dAr(o.date)}${t?" · ✈️ "+dSh(t):""} · 👥 ${paxOf(o)}${g?` · <a href="#" data-grp="${esc(g.id)}">${esc(g.name)}</a>`:""}<br>${o.due?`<br>موعد السداد ${dSh(o.due)}`:""}</span>
+  <div class="row" style="align-items:flex-start"><span class="mu" style="flex:1;min-width:0">${esc(svcIcon(o.service))} ${esc(o.service)} — ${esc(o.details)}<br>📅 ${dAr(o.date)}${t?" · ✈️ "+dSh(t):""} · 👥 ${paxOf(o)}${g?` · <a href="#" data-grp="${esc(g.id)}">${esc(g.name)}</a>`:""}<br>${o.due?`<br>موعد السداد ${dSh(o.due)}`:""}</span>
    ${w?`<select id="d_st" style="width:auto" aria-label="حالة الطلب">${opts(STS,st)}</select>`:tag(st,STC[st])}</div>
   ${isC(o)?`<div class="card warn-b"><b>طلب ملغي</b><div class="mu">رسوم الإلغاء ${fc(c.saleN,c.sc)} · غرامة المورد ${fc(c.costN,c.kc)}${(o.cancel||{}).note?" · "+esc(o.cancel.note):""}. سجّل الاستردادات من نموذج الدفعات بالأنواع «استرداد».</div>${w?'<button class="btn s" id="d_cx" style="margin-top:6px">تعديل بيانات الإلغاء</button>':""}</div>`:""}
   ${sumView(o,c,sar,pays)}
@@ -147,15 +153,15 @@ function detail(id){const o0=orders.find(x=>x.id===id);if(!o0)return;const o=clo
   needNames([...new Set((o.log||[]).map(l=>l.who))]);
   $("x").onclick=close;bindCards($("sheet"));
   const wr=$("d_wa");wr.onclick=()=>waDlg(o.phone,waMsg(o));
-  document.querySelectorAll("[data-stg]").forEach(b=>b.onclick=async()=>{const k=b.dataset.stg;o.stg=o.stg||{};if(o.stg[k])delete o.stg[k];else o.stg[k]=today();logE(o,(o.stg[k]?"إنجاز مرحلة «":"إلغاء إنجاز مرحلة «")+k+"»");if(await save(o,"تحديث مراحل "+o.id))detail(id)});
-  const ib=$("d_inst");if(ib)ib.onclick=async()=>{const a=await instDlg(o,c);if(!a)return;o.inst=a;logE(o,"جدولة المتبقي على "+(a.length)+" أقساط");if(await save(o,"جدولة أقساط "+o.id))detail(id)};
-  const ic=$("d_ic");if(ic)ic.onclick=async()=>{delete o.inst;logE(o,"مسح جدول الأقساط");if(await save(o,"مسح أقساط "+o.id))detail(id)};$("d_doc").onclick=()=>orderDoc(o);
+  document.querySelectorAll("[data-stg]").forEach(b=>b.onclick=async()=>{const k=b.dataset.stg;o.stg=o.stg||{};if(o.stg[k])delete o.stg[k];else o.stg[k]=today();logE(o,(o.stg[k]?"إنجاز مرحلة «":"إلغاء إنجاز مرحلة «")+k+"»");if(await sv("تحديث مراحل "+o.id))detail(id)});
+  const ib=$("d_inst");if(ib)ib.onclick=async()=>{const a=await instDlg(o,c);if(!a)return;o.inst=a;logE(o,"جدولة المتبقي على "+(a.length)+" أقساط");if(await sv("جدولة أقساط "+o.id))detail(id)};
+  const ic=$("d_ic");if(ic)ic.onclick=async()=>{delete o.inst;logE(o,"مسح جدول الأقساط");if(await sv("مسح أقساط "+o.id))detail(id)};$("d_doc").onclick=()=>orderDoc(o);
   if(!w)return;
   $("ed").onclick=()=>form(id);$("dup").onclick=()=>form(id,true);const dl0=$("del");if(dl0)dl0.onclick=()=>trashOrder(id);
-  const cv=$("d_cv");if(cv)cv.onclick=async()=>{o.status="جديد";logE(o,"تحويل عرض السعر إلى طلب");await save(o,"تحويل عرض السعر "+o.id+" إلى طلب");detail(id);toast("تم تحويل العرض إلى طلب ✓")};
-  const cx=$("d_cx");if(cx)cx.onclick=async()=>{const r=await cancelDlg(o);if(r){o.cancel=r;logE(o,"تعديل بيانات الإلغاء");await save(o,"تعديل إلغاء "+o.id);detail(id)}};
-  $("d_st").onchange=async e=>{const v=e.target.value;if(v===CN){const r=await cancelDlg(o);if(!r){e.target.value=st;return}o.cancel=r}o.status=v;logE(o,"تغيير الحالة إلى «"+v+"»");await save(o,"تغيير حالة "+o.id+" إلى «"+v+"»");detail(id)};
-  const fb=$("d_fx");if(fb)fb.onclick=async()=>{const v=n(await askText("سعر الصرف الجديد لهذا الطلب (جنيه لكل 1 ريال):",c.r,"number"));if(v>0){logE(o,"تغيير سعر الصرف من "+nf4(c.r)+" إلى "+nf4(v));o.rate=v;await save(o,"تغيير سعر صرف "+o.id);detail(id)}};
+  const cv=$("d_cv");if(cv)cv.onclick=async()=>{o.status="جديد";logE(o,"تحويل عرض السعر إلى طلب");await sv("تحويل عرض السعر "+o.id+" إلى طلب");detail(id);toast("تم تحويل العرض إلى طلب ✓")};
+  const cx=$("d_cx");if(cx)cx.onclick=async()=>{const r=await cancelDlg(o);if(r){o.cancel=r;logE(o,"تعديل بيانات الإلغاء");await sv("تعديل إلغاء "+o.id);detail(id)}};
+  $("d_st").onchange=async e=>{const v=e.target.value;if(v===CN){const r=await cancelDlg(o);if(!r){e.target.value=st;return}o.cancel=r}o.status=v;logE(o,"تغيير الحالة إلى «"+v+"»");await sv("تغيير حالة "+o.id+" إلى «"+v+"»");detail(id)};
+  const fb=$("d_fx");if(fb)fb.onclick=async()=>{const v=n(await askText("سعر الصرف الجديد لهذا الطلب (جنيه لكل 1 ريال):",c.r,"number"));if(v>0){logE(o,"تغيير سعر الصرف من "+nf4(c.r)+" إلى "+nf4(v));o.rate=v;await sv("تغيير سعر صرف "+o.id);detail(id)}};
   const hint=()=>{const t=$("p_t").value,h={c_sup:`متبقٍ على العميل ${fc(Math.max(c.debtNat,0),c.sc)}`,c_jo:`متبقٍ على العميل ${fc(Math.max(c.debtNat,0),c.sc)}`,jo_sup:`متبقٍ للمورد ${fc(Math.max(c.supDueNat,0),c.kc)}`,jo_mk:`متبقٍ للمسوق ${fm(Math.max(c.mkDue,0))}`,jo_cli:`مستحق استرداد للعميل ${fc(Math.max(-c.debtNat,0),c.sc)}`,sup_jo:`مستحق استرداد من المورد ${fc(Math.max(-c.supDueNat,0),c.kc)}`,sup_cli:`مستحق استرداد للعميل ${fc(Math.max(-c.debtNat,0),c.sc)}`}[t];$("p_h").textContent=h||""};
   const sdef=()=>{const t=$("p_t").value,sc=supCur(o.supplier);if((t==="jo_sup"||t==="c_sup"||t==="sup_jo")&&sc){$("p_c").value=sc;$("p_rr").hidden=!(sar||sc==="SAR")}const b=supBank(o.supplier);$("p_h").textContent=($("p_h").textContent||"")+((t==="jo_sup"||t==="c_sup")&&b?" · حساب المورد: "+b:"")};
   $("p_t").onchange=()=>{hint();sdef()};hint();sdef();$("p_c").onchange=e=>$("p_rr").hidden=!(sar||e.target.value==="SAR");
@@ -168,15 +174,15 @@ function detail(id){const o0=orders.find(x=>x.id===id);if(!o0)return;const o=clo
     if(CASH[t]&&!np.source)wn.push("لم تحدد الحساب، فلن تظهر الحركة في رصيد حساب محدد");
     if(wn.length&&!await ask("تنبيه:\n• "+wn.join("\n• ")+"\nهل تريد المتابعة؟"))return;
     if(t==="c_jo"){o.rseq=(o.rseq||0)+1;np.no=o.id+"-R"+o.rseq}
-    o.payments=[...pays,np];logE(o,"دفعة "+PT[t]+" "+fc(a,cu));if(await save(o,"دفعة "+PT[t]+" "+fc(a,cu)+" على "+o.id)){detail(id);toast("تمت إضافة الدفعة ✓",0,t==="c_jo"?{l:"🧾 إيصال",f:()=>receipt(o,np)}:null)}};
+    o.payments=[...pays,np];logE(o,"دفعة "+PT[t]+" "+fc(a,cu));if(await sv("دفعة "+PT[t]+" "+fc(a,cu)+" على "+o.id)){detail(id);toast("تمت إضافة الدفعة ✓",0,t==="c_jo"?{l:"🧾 إيصال",f:()=>receipt(o,np)}:null)}};
   document.querySelectorAll("#pl [data-d]").forEach(a=>a.onclick=async()=>{const p=pays[+a.dataset.d];if(!await ask(`حذف دفعة «${PT[p.type]}» بقيمة ${fc(p.amount,p.cur)}؟${p.bulk?"\nهذه الدفعة جزء من دفعة مجمّعة؛ سيبقى سجل الدفعة المجمّعة كما هو.":""}`,{danger:1,ok:"حذف"}))return;
-    logE(o,"حذف دفعة "+PT[p.type]+" "+fc(p.amount,p.cur));o.payments=pays.filter((_,j)=>j!==+a.dataset.d);await save(o,"حذف دفعة من "+o.id);detail(id)});
+    logE(o,"حذف دفعة "+PT[p.type]+" "+fc(p.amount,p.cur));o.payments=pays.filter((_,j)=>j!==+a.dataset.d);await sv("حذف دفعة من "+o.id);detail(id)});
   document.querySelectorAll("#pl [data-rc]").forEach(b=>b.onclick=()=>receipt(o,pays[+b.dataset.rc]));
   const up=$("d_up");if(up)up.onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;toast("جارٍ رفع "+fs.length+" ملف…");const add=[];
     for(const f of fs){if(f.size>20*1048576){toast(`«${f.name}» أكبر من 20 ميجابايت`,1);continue}try{const r=await AS.upload(f,{type:f.type});add.push({id:r.id,url:r.url,name:f.name,type:r.contentType||f.type,size:r.sizeBytes,date:today()})}catch(x){toast(`تعذر رفع «${f.name}»`,1)}}
-    if(add.length){o.files=[...files,...add];logE(o,"إرفاق "+add.length+" ملف");await save(o,"إرفاق ملفات على "+o.id);detail(id);toast("تم رفع المرفقات ✓")}};
+    if(add.length){o.files=[...files,...add];logE(o,"إرفاق "+add.length+" ملف");await sv("إرفاق ملفات على "+o.id);detail(id);toast("تم رفع المرفقات ✓")}};
   document.querySelectorAll("[data-fd]").forEach(b=>b.onclick=async()=>{const f=files[+b.dataset.fd];if(!await ask(`حذف المرفق «${f.name}»؟`,{danger:1,ok:"حذف"}))return;try{if(AS)await AS.delete(f.id)}catch(x){}
-    o.files=files.filter((_,j)=>j!==+b.dataset.fd);logE(o,"حذف مرفق "+f.name);await save(o);detail(id)})}
+    o.files=files.filter((_,j)=>j!==+b.dataset.fd);logE(o,"حذف مرفق "+f.name);await sv();detail(id)})}
 function cancelDlg(o){const c=calc({...o,status:"جديد"}),cx=o.cancel||{};
   return dlgOpen(`<div class="dm"><b>إلغاء الطلب ${esc(o.id)}</b><br><span class="mu">المحصّل من العميل حتى الآن ${fc(c.cliPaid/(c.sc==="SAR"?c.r:1),c.sc)}. حدد الرسوم والغرامة، ثم سجّل الاستردادات من الدفعات.</span></div>
    <label for="cx_f">رسوم إلغاء على العميل (${CUR[c.sc]})</label><input id="cx_f" type="number" inputmode="decimal" value="${esc(cx.fee??0)}">

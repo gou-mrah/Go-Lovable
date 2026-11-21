@@ -15,7 +15,7 @@ const usedBy=(k,nm)=>orders.filter(o=>{const u=SC[k].use(o);return Array.isArray
 function sList(k){const c=SC[k],M=lists.meta[k]||{};
   $("set").innerHTML=`<div class="row"><b>${LBL[k]} (${lists[k].length})</b><button class="btn" data-ae="${k}|">＋ إضافة</button></div>${sep(LBL[k])}`+(lists[k].map((nm,i)=>{const m=M[nm]||{},u=usedBy(k,nm);
     const info=k==="sources"?[CUR[acCur(nm)],"افتتاحي "+nf(acOpen(nm)),m.note]:[k==="suppliers"&&m.cur?CUR[cc(m.cur)]:"",k==="suppliers"?m.bank:"",k==="suppliers"?m.acc:"",m.phone,k==="marketers"&&m.pct!=null?"نسبة جو عمرة "+m.pct+"%":"",k==="marketers"&&m.target?"الهدف "+fm(m.target):"",m.note];
-    return`<div class="card row"><span>${k==="services"?`<span style="font-size:24px">${m.icon||svcIcon(nm)}</span> `:""}<b>${esc(k==="suppliers"?supFull(nm):nm)}</b><br><span class="mu">${[...info,u?u+" استخدام":""].filter(Boolean).map(esc).join(" · ")||"—"}</span></span><span class="ac"><button class="ib" data-ae="${k}|${i}">✎ تعديل</button><button class="ib d" data-dl="${k}|${i}">🗑</button></span></div>`}).join("")||'<div class="card mu">القائمة فارغة.</div>');
+    return`<div class="card row"><span>${k==="services"?`<span style="font-size:24px">${esc(m.icon||svcIcon(nm))}</span> `:""}<b>${esc(k==="suppliers"?supFull(nm):nm)}</b><br><span class="mu">${[...info,u?u+" استخدام":""].filter(Boolean).map(esc).join(" · ")||"—"}</span></span><span class="ac"><button class="ib" data-ae="${k}|${i}">✎ تعديل</button><button class="ib d" data-dl="${k}|${i}">🗑</button></span></div>`}).join("")||'<div class="card mu">القائمة فارغة.</div>');
   document.querySelectorAll("[data-ae]").forEach(b=>b.onclick=()=>{const[k2,i]=b.dataset.ae.split("|");editItem(k2,i)});
   document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{const[k2,i]=b.dataset.dl.split("|"),nm=lists[k2][+i],u=usedBy(k2,nm);
     if(!await ask(u?`«${nm}» مستخدم في ${u} سجل. سيبقى اسمه في السجلات القديمة. حذفه من القائمة؟`:`حذف «${nm}»؟`,{danger:1,ok:"حذف"}))return;
@@ -34,7 +34,19 @@ function editItem(k,i){const c=SC[k],isNew=i===""||i==null,old=isNew?"":lists[k]
 async function rename(k,a,b){const f=SC[k].fld;
   for(const o0 of orders){const o=clone(o0);let ch=false;if(f&&o[f]===a){o[f]=b;ch=true}if(k==="sources")(o.payments||[]).forEach(p=>{if(p.source===a){p.source=b;ch=true}});if(ch)await save(o)}
   if(k==="sources"||k==="expCats")for(const x0 of ST.expenses){const x=clone(x0);const fl=k==="sources"?"source":"cat";if(x[fl]===a){x[fl]=b;await put("expenses",x)}}
-  if(k==="sources")for(const t0 of ST.transfers){const t=clone(t0);let ch=false;if(t.from===a){t.from=b;ch=true}if(t.to===a){t.to=b;ch=true}if(ch)await put("transfers",t)}}
+  if(k==="sources")for(const t0 of ST.transfers){const t=clone(t0);let ch=false;if(t.from===a){t.from=b;ch=true}if(t.to===a){t.to=b;ch=true}if(ch)await put("transfers",t)}
+  /* الدفعات المجمّعة: الجهة أو الحساب */
+  const bt={suppliers:"sup",marketers:"mk"}[k];
+  for(const b0 of ST.bulk){const x=clone(b0);let ch=false;if(bt&&x.type===bt&&x.party===a){x.party=b;ch=true}if(k==="sources"&&x.source===a){x.source=b;ch=true}if(ch)await put("bulk",x)}
+  /* كشوف البنك المستوردة على هذا الحساب */
+  if(k==="sources")for(const d0 of ST.bank)if(d0.acct===a){const x=clone(d0);x.acct=b;await put("bank",x)}
+  /* الأفواج والباقات (تُحفظ مع الإعدادات بعد الإعادة) */
+  if(k==="suppliers"){lists.groups.forEach(g=>{if(g.supplier===a)g.supplier=b});lists.packages.forEach(p=>{if(p.supplier===a)p.supplier=b})}
+  /* ربط المستخدم بدور «مسوق» */
+  if(k==="marketers"&&Object.values(ROLES.u||{}).some(r=>r&&r.mk===a)){const u=clone(ROLES.u||{});Object.values(u).forEach(r=>{if(r&&r.mk===a)r.mk=b});
+    try{if(db)await db.doc("settings/roles").set({u});ROLES={u}}catch(e){toast("غُيّر الاسم، لكن تعذر تحديث ربط المستخدم بالمسوق — حدّثه من المستخدمون والصلاحيات",1)}}
+  /* قواعد مطابقة البنك المتعلّمة */
+  if(["suppliers","marketers","sources"].includes(k)&&BR.rules.some(r=>r.name===a)){BR.rules=BR.rules.map(r=>r.name===a?{...r,name:b}:r);if(db)db.doc("settings/bankrules").set(clone(BR)).catch(()=>{})}}
 function sGen(){const g=lists.gen,th=document.documentElement.dataset.theme||"auto";
   $("set").innerHTML=`<div class="card"><b>بيانات الشركة والنظام</b><label for="g_c">اسم الشركة (يظهر في الترويسة والمستندات)</label><input id="g_c" value="${esc(g.company)}">
   <div class="two"><div><label for="g_p">بادئة رقم الطلب</label><input id="g_p" value="${esc(g.prefix)}" maxlength="6"></div><div><label for="g_d">نسبة جو عمرة الافتراضية %</label><input id="g_d" type="number" value="${g.defPct}"></div></div>
@@ -118,9 +130,10 @@ function sData(){const pc=orders.reduce((a,o)=>a+(o.payments||[]).length,0),cl=n
   <div class="card"><div class="row"><span><b>تنزيل نسخة احتياطية</b><br><span class="mu">ملف JSON بكل البيانات والإعدادات</span></span><button class="btn g" id="d_ex">تنزيل</button></div></div>
   <div class="card"><b>استرجاع نسخة</b><div class="mu">يدمج البيانات (السجل بنفس الرقم يُستبدل)</div><input type="file" id="d_im" accept=".json,application/json" style="margin-top:8px"></div>
   ${sep("منطقة الخطر")}<div class="card row"><span><b class="bad">نقل كل الطلبات إلى السلة</b><br><span class="mu">يمكن الاسترجاع من السلة</span></span><button class="btn s bad" id="d_del">نقل الكل</button></div>`;
-  $("d_ex").onclick=()=>{lists.gen.lastBackup=today();saveLists();dl(`نسخة-احتياطية-${today()}.json`,new Blob([JSON.stringify({v:4,orders,lists,expenses:ST.expenses,transfers:ST.transfers,bulk:ST.bulk,trash:ST.trash},null,1)],{type:"application/json"}))};
+  $("d_ex").onclick=()=>{lists.gen.lastBackup=today();saveLists();dl(`نسخة-احتياطية-${today()}.json`,new Blob([JSON.stringify({v:5,orders,lists,expenses:ST.expenses,transfers:ST.transfers,bulk:ST.bulk,trash:ST.trash,bank:ST.bank,bankrules:BR},null,1)],{type:"application/json"}))};
   $("d_im").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.orders))throw 0;
-    if(!await ask(`استيراد ${d.orders.length} طلب${d.expenses?` و${d.expenses.length} مصروف`:""}؟`,{ok:"استيراد"}))return;
-    for(const o of d.orders)if(o&&o.id)await save(o);for(const k of["expenses","transfers","bulk","trash"])for(const x of(d[k]||[]))if(x&&x.id)await put(k,x);
+    if(!await ask(`استيراد ${d.orders.length} طلب${d.expenses?` و${d.expenses.length} مصروف`:""}${d.bank?` و${d.bank.length} شهر من كشوف البنك`:""}؟`,{ok:"استيراد"}))return;
+    for(const o of d.orders)if(o&&o.id)await save(o);for(const k of["expenses","transfers","bulk","trash","bank"])for(const x of(d[k]||[]))if(x&&x.id)await put(k,x);
+    if(d.bankrules&&Array.isArray(d.bankrules.rules)){BR={rules:d.bankrules.rules.slice(-200)};try{if(db)await db.doc("settings/bankrules").set(clone(BR))}catch(x){toast("تعذر استرجاع قواعد مطابقة البنك",1)}}
     if(d.lists){lists=mergeLists(d.lists);await saveLists()}logW("استيراد نسخة احتياطية");toast("تم الاسترجاع ✓")}catch(x){toast("ملف غير صالح",1)}};r.readAsText(f)};
   $("d_del").onclick=async()=>{if(await askText("للتأكيد اكتب كلمة: حذف")!=="حذف")return toast("لم يتم النقل");for(const o of orders.slice()){await put("trash",{...clone(o),deletedAt:new Date().toISOString(),deletedBy:ME.id||""});await del("orders",o.id)}logW("نقل كل الطلبات إلى السلة");toast("نُقلت كل الطلبات إلى السلة")}}

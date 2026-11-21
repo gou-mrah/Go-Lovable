@@ -49,7 +49,7 @@ function bkSuggest(l,ents,lines){const S=[],cu=acCur(l.acct),inn=l.a>0,amt=Math.
       if(dayDiff(l.d,o.date||l.d)<=60)sc+=3;
       if(sc>=25)push({k:"pay",type:"c_jo",o,score:sc,label:`دفعة عميل على ${o.id} · ${o.client}${eq?" (تسديد كامل)":eqI?" (قسط)":" (جزئي)"}`})});
     /* استرداد من مورد */
-    lists.suppliers.forEach(s=>{const nh=Math.max(nameHit(l.desc,s,supMeta(s).alias),nameHit(l.desc,supMeta(s).holder||""));if(nh<0.7)return;live.filter(o=>o.supplier===s).forEach(o=>{const c=C(o);if(c.js<=0.5&&c.jsN<=0.5)return;push({k:"pay",type:"sup_jo",o,score:50+nh*20,label:`استرداد من المورد ${s} على ${o.id}`})})})}
+    lists.suppliers.forEach(s=>{const nh=Math.max(nameHit(l.desc,s,supMeta(s).alias),nameHit(l.desc,supMeta(s).holder||""));if(nh<0.7)return;live.filter(o=>o.supplier===s).forEach(o=>{const c=C(o);if(c.js<=0.5)return;push({k:"pay",type:"sup_jo",o,score:50+nh*20,label:`استرداد من المورد ${s} على ${o.id}`})})})}
   else{
     lists.suppliers.forEach(s=>{const m=supMeta(s),acc=digitsOf(m.acc).slice(-8),ah=acc.length>=6&&digitsOf(l.desc).includes(acc),nh=Math.max(nameHit(l.desc,s),nameHit(l.desc,m.holder||""));let base=(ah?55:0)+nh*35+((rule&&rule.kind==="sup"&&rule.name===s)?40:0);if(base<20)return;
       const os=live.filter(o=>o.supplier===s&&C(o).supDueNat>0.5).sort((a,b)=>(a.date||"").localeCompare(b.date||""));let any=0;
@@ -79,9 +79,8 @@ async function bkApply(l,s,opt){opt=opt||{};const cu=acCur(l.acct),amt=Math.abs(
     return bkSaveLine(l,{st:"lk",lk:{t:e.t,key:e.id||e.oid}})}
   if(s.k==="pay"){const o=clone(orders.find(x=>x.id===s.o.id)),r=(cu==="SAR")?(opt.rate||n(lists.fx.rate)):rt(o);const p={id:uid(),type:s.type,amount:r2(amt),cur:cu,rate:r,date:l.d,source:l.acct,bk:l.k,note};
     o.payments=[...(o.payments||[]),p];logE(o,PT[s.type]+" "+fc(amt,cu)+" (كشف البنك)");if(!await save(o))return false;if(s.learn)bkLearn(l,s.learn[0],s.learn[1]);return bkSaveLine(l,{st:"lk",lk:{t:"pay",key:o.id}})}
-  if(s.k==="bulk"){const b={id:"B"+uid(),type:s.btype,party:s.party,amount:r2(amt),cur:cu,rate:(cu==="SAR"?n(lists.fx.rate):1),date:l.d,source:l.acct,note,bk:l.k},{plan,left}=allocPlan(b.type,b.party,b.amount,b.cur,b.rate);b.alloc=[];
-    for(const x of plan){const o=clone(x.o);o.payments=[...(o.payments||[]),{id:uid(),type:b.type==="sup"?"jo_sup":"jo_mk",amount:x.amt,cur:b.cur,rate:b.cur==="SAR"?b.rate:x.r,date:b.date,source:b.source,bulk:b.id,note}];logE(o,"دفعة مجمّعة "+fc(x.amt,b.cur)+" (كشف البنك)");if(!await save(o))return false;b.alloc.push({o:o.id,amt:x.amt})}
-    b.credit=left;if(!await put("bulk",b,"دفعة مجمّعة "+fc(b.amount,b.cur)+" لـ "+b.party))return false;bkLearn(l,b.type==="sup"?"sup":"mk",b.party);return bkSaveLine(l,{st:"lk",lk:{t:"bulk",key:b.id}})}
+  if(s.k==="bulk"){const b={id:"B"+uid(),type:s.btype,party:s.party,amount:r2(amt),cur:cu,rate:(cu==="SAR"?n(lists.fx.rate):1),date:l.d,source:l.acct,note,bk:l.k},{plan,left}=allocPlan(b.type,b.party,b.amount,b.cur,b.rate);
+    if(!await bulkExec(b,plan,left,"كشف البنك"))return false;bkLearn(l,b.type==="sup"?"sup":"mk",b.party);return bkSaveLine(l,{st:"lk",lk:{t:"bulk",key:b.id}})}
   if(s.k==="exp"){const x={id:"X"+uid(),date:l.d,cat:s.cat,amount:r2(amt),cur:cu,rate:n(lists.fx.rate),source:l.acct,note:(l.desc||"").slice(0,80),bk:l.k};if(!await put("expenses",x,"مصروف "+fc(amt,cu)+" ("+s.cat+")"))return false;if(s.learn)bkLearn(l,"cat",s.cat);return bkSaveLine(l,{st:"lk",lk:{t:"exp",key:x.id}})}
   if(s.k==="int"||s.k==="int1"){const inn=l.a>0,o=s.o||null,other=o?o.acct:s.to,from=inn?other:l.acct,to=inn?l.acct:other,aF=inn?(o?Math.abs(o.a):conv(amt,cu,acCur(other),n(lists.fx.rate))):amt,aT=inn?amt:(o?Math.abs(o.a):conv(amt,cu,acCur(other),n(lists.fx.rate)));
     const t={id:"T"+uid(),date:l.d,from,to,amount:r2(aF),amountTo:r2(aT),rate:acCur(from)===acCur(to)?1:r2(aT/aF>1?aT/aF:aF/aT),note:"تحويل داخلي — كشف البنك"};if(inn)t.bkT=l.k;else t.bkF=l.k;if(o){if(inn)t.bkF=o.k;else t.bkT=o.k}

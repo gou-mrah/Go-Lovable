@@ -37,6 +37,9 @@ nav button{font-size:11px;padding:4px 2px}nav button span{font-size:19px}
 @media (max-width:520px){.fb>div{flex:1 1 40%;min-width:0}#qbox{flex-basis:100%}.qa .btn{flex:1 1 calc(50% - 8px)}.strip{grid-template-columns:1fr}}
 """
 if css.strip() not in head: head=head.replace("</style>",css+"</style>")
+# additions after v4 (kept separate so head.html stays the base)
+css2=".st.err i{background:#ef4444;box-shadow:0 0 0 3px #ef444455}\n"
+if css2.strip() not in head: head=head.replace("</style>",css2+"</style>")
 body='''<body>
 <header><div class="w hd"><div class="lg"><img id="logo" alt="شعار جو عمرة" src="data:,"></div><div class="ht"><h1 id="hT">جو عمرة</h1><p>نظام متابعة الطلبات والماليات والتقارير</p><span class="st sv" id="stc"><i></i><b>جارٍ الاتصال…</b></span><span class="rl" id="rlc"></span></div></div></header>
 <div class="w"><div class="fb" id="fbar">
