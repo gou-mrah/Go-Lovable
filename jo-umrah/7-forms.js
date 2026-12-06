@@ -10,47 +10,50 @@ const svcIcon=s=>((lists.meta.services||{})[s]||{}).icon||(Object.entries(ICON).
 
 /* ---------- order wizard ---------- */
 let W=null;
+const tk=o=>{const tf=tplFor(o.service).map(f=>f[0]);return tf.includes("travel")?"travel":tf.includes("dep")?"dep":"travel"};
 function form(id,dup){if(!can("w"))return;const ex=orders.find(x=>x.id===id),base=ex?clone(ex):{date:today(),joPct:n(lists.gen.defPct)||65,payments:[],pax:1};
   base.meta=base.meta||{};if(ex&&!Object.keys(base.meta).length&&base.details)base.meta.note=base.details;
-  if(ex&&base.travel&&!base.meta.travel&&!base.meta.dep){const tf=tplFor(base.service).map(f=>f[0]);if(tf.includes("travel"))base.meta.travel=base.travel;else if(tf.includes("dep"))base.meta.dep=base.travel}
+  if(ex&&base.travel&&!base.meta.travel&&!base.meta.dep)base.meta[tk(base)]=base.travel;
   base.costCur=cc(base.costCur);base.saleCur=cc(base.saleCur);base.status=base.status||"جديد";if(!n(base.rate))base.rate=n(lists.fx.rate);base.travelers=base.travelers||[];
   if(dup&&ex){base.payments=[];base.date=today();base.rate=n(lists.fx.rate);base.status="جديد";base.log=[];base.files=[];base.cancel=null;base.rseq=0;base.due="";delete base.plat;delete base.inst;delete base.stg}
   if(can("own"))base.marketer=ME.mk;
-  W={edit:!!ex&&!dup,orig:ex&&!dup?clone(ex):null,o:base,step:1,pt:0,pay:{c_sup:"",c_jo:"",c_sup_cur:"EGP",c_jo_cur:"EGP",date:today(),source:base.source||""}};if(!W.edit)base.id=nextId();
-  open(`<div class="row"><b id="wt"></b><button class="btn s" id="x">إغلاق</button></div><div id="prog"></div><div id="wz"></div>
-  <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn s" id="wb">→ السابق</button><button class="btn" id="wn" style="flex:1"></button></div>`);
-  $("x").onclick=close;$("wb").onclick=()=>{W.step--;step()};$("wn").onclick=next;step()}
-function step(){const o=W.o,s=W.step,tt=["الخدمة","العميل","الماليات","المراجعة"];
-  $("wt").textContent=(W.edit?"تعديل ":"طلب جديد ")+o.id;
-  $("prog").innerHTML=`<div class="stp">${tt.map((t,i)=>`<div class="${i+1===s?"on":i+1<s?"dn":""}"><b>${i+1<s?"✓":i+1}</b>${t}</div>`).join("")}</div>`;
-  $("wb").style.visibility=s>1?"visible":"hidden";$("wn").textContent=s<4?"التالي ←":(W.edit?"✓ حفظ التعديلات":"✓ حفظ الطلب");
-  $("wz").innerHTML=[0,s1,s2,s3,s4][s]();bindW();$("sheet").scrollTop=0}
+  W={edit:!!ex&&!dup,orig:ex&&!dup?clone(ex):null,o:base,more:false,pt:0,pay:{c_sup:"",c_jo:"",c_sup_cur:"EGP",c_jo_cur:"EGP",date:today(),source:base.source||""}};if(!W.edit)base.id=nextId();
+  open(`<div class="row"><b id="wt"></b><button class="btn s" id="x">إغلاق</button></div><div id="wz"></div>
+  <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn" id="wn" style="flex:1"></button></div>`);
+  $("x").onclick=close;$("wn").onclick=next;step()}
+function step(){const o=W.o,sh=$("sheet"),y=sh.scrollTop;
+  $("wt").textContent=(W.edit?"تعديل ":"طلب جديد ")+o.id;$("wn").textContent=W.edit?"✓ حفظ التعديلات":"✓ حفظ الطلب";
+  $("wz").innerHTML=fv();bindW();sh.scrollTop=y}
 const wsel=(arr,v,k,add)=>`<select id="w_${k}" data-w="${k}">${opts(arr,v,1)}${add?`<option value="__new">＋ إضافة جديد…</option>`:""}</select>`;
 function fld(f){const v=W.o.meta[f[0]]??"",t=f[2]||"text",full=f[0]==="free"?' style="grid-column:1/-1"':"";
   const inp=t.startsWith("sel:")?`<select id="m_${f[0]}" data-m="${f[0]}">${opts(t.slice(4).split(","),v,1)}</select>`:`<input id="m_${f[0]}" data-m="${f[0]}" type="${t}" ${t==="number"?'inputmode="numeric" min="0"':""} value="${esc(v)}">`;
   return`<div${full}><label for="m_${f[0]}">${f[1]}</label>${inp}</div>`}
-function s1(){const o=W.o,pk=lists.packages.filter(p=>p.service===o.service),G=lists.groups.filter(g=>g.id===o.group||!g.date||daysTo(g.date)>=0);
-  return`<label>اختر الخدمة</label><div class="svg">${lists.services.map(s=>`<button type="button" class="svb ${o.service===s?"on":""}" data-svc="${esc(s)}"><span>${esc(svcIcon(s))}</span>${esc(s)}</button>`).join("")}</div>
-  <div class="two"><div><label for="w_date">تاريخ الطلب</label><input id="w_date" type="date" data-w="date" value="${o.date}"></div><div><label for="w_pax">عدد المعتمرين / الأفراد</label><input id="w_pax" type="number" min="1" inputmode="numeric" data-w="pax" value="${esc(o.pax||1)}"></div></div>
-  ${o.service?`${pk.length?`<label for="w_pkg">الباقة (تملأ الأسعار تلقائيًا)</label><select id="w_pkg" data-pk>${opts(pk.map(p=>[p.id,p.name]),o.pkg,1)}</select>`:""}
-  ${G.length?`<label for="w_group">الفوج</label><select id="w_group" data-w="group">${opts(G.map(g=>[g.id,g.name+" · "+dSh(g.date)]),o.group,1)}</select>`:""}
-  ${sep("تفاصيل "+esc(o.service))}<div class="two">${tplFor(o.service).map(fld).join("")}</div>`:""}
-  <label for="w_tr">أسماء المعتمرين (اختياري، اسم في كل سطر)</label><textarea id="w_tr" rows="3" data-tr>${esc((o.travelers||[]).join("\n"))}</textarea>
-  <label for="m_note">ملاحظات إضافية</label><textarea id="m_note" rows="2" data-m="note">${esc(o.meta.note||"")}</textarea>`}
-function s2(){const o=W.o,cl=[...new Set(VO().map(x=>x.client).filter(Boolean))];
-  return`<label for="w_client">اسم العميل</label><input id="w_client" data-w="client" list="cl" value="${esc(o.client)}" placeholder="اكتب أو اختر عميلًا سابقًا" autocomplete="off"><datalist id="cl">${cl.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
-  <div class="mu" id="cinfo"></div><div class="two"><div><label for="w_phone">الجوال</label><input id="w_phone" data-w="phone" inputmode="tel" value="${esc(o.phone)}"></div><div><label for="w_email">البريد الإلكتروني</label><input id="w_email" data-w="email" type="email" value="${esc(o.email)}"></div></div>`}
 function supInfo(s){if(!s)return"";const c=supCur(s),b=supBank(s);return c||b?`<div class="mu" style="margin:-4px 0 8px">🏦 ${c?"يتعامل بـ "+CUR[c]:""}${b?" · "+esc(b):""}</div>`:`<div class="mu" style="margin:-4px 0 8px">لا توجد بيانات حساب لهذا المورد — أضفها من الإعدادات ← الموردون.</div>`}
-function s3(){const o=W.o;return`<div class="two"><div><label for="w_supplier">المورد</label>${wsel(lists.suppliers.map(s=>[s,supFull(s)]),o.supplier,"supplier",1)}</div><div><label for="w_marketer">المسوق</label>${can("own")?`<input id="w_marketer" value="${esc(ME.mk)}" disabled>`:wsel(lists.marketers,o.marketer,"marketer",1)}</div></div>
-  ${supInfo(o.supplier)}
-  <label for="w_cost">التكلفة (مستحقة للمورد) — الإجمالي</label><div class="cur"><input id="w_cost" data-w="cost" type="number" inputmode="decimal" value="${o.cost??""}">${curSel('data-w="costCur" aria-label="عملة التكلفة"',o.costCur)}</div>
-  <label for="w_sale">سعر البيع (على العميل) — الإجمالي</label><div class="cur"><input id="w_sale" data-w="sale" type="number" inputmode="decimal" value="${o.sale??""}">${curSel('data-w="saleCur" aria-label="عملة البيع"',o.saleCur)}</div>
-  <div id="rtrow"><label for="w_rate">سعر الصرف المثبّت على الطلب (جنيه لكل 1 ريال)</label><div class="cur"><input id="w_rate" data-w="rate" type="number" step="0.0001" inputmode="decimal" value="${o.rate}"><button type="button" class="btn s" id="rtb">الرسمي</button></div>
-  <div class="mu">السعر الرسمي: ${nf4(lists.fx.rate)} بتاريخ ${lists.fx.date}${fxAge()>7?' <b class="bad">— قديم، حدّثه من الإعدادات</b>':""}</div></div>
-  <label for="w_joPct">نسبة جو عمرة من الربح: <b id="pv_p">${o.joPct}</b>%</label><input id="w_joPct" class="rg" type="range" min="0" max="100" data-w="joPct" value="${o.joPct}" ${can("own")?"disabled":""}>
-  ${can("own")?"":`<label for="w_mkFix">عمولة ثابتة للمسوق (اختياري، ج.م) — تحلّ محل النسبة</label><input id="w_mkFix" data-w="mkFix" type="number" inputmode="decimal" value="${o.mkFix||""}" placeholder="مثال: 500">`}
+function fv(){const o=W.o,own=can("own"),tf=tplFor(o.service),k=tk(o),tl=(tf.find(f=>f[0]===k)||[0,"تاريخ السفر"])[1],cl=[...new Set(VO().map(x=>x.client).filter(Boolean))],
+    pk=lists.packages.filter(p=>p.service===o.service),G=lists.groups.filter(g=>g.id===o.group||!g.date||daysTo(g.date)>=0),SO=STS.filter(x=>x!==CN||o.status===CN);
+  if(!W.pt){W.pay.c_sup_cur=o.costCur;W.pay.c_jo_cur=o.saleCur}
+  return`<div class="svg sm">${lists.services.map(s=>`<button type="button" class="svb ${o.service===s?"on":""}" data-svc="${esc(s)}"><span>${esc(svcIcon(s))}</span>${esc(s)}</button>`).join("")}</div>
+  <div class="two"><div><label for="w_client">اسم العميل *</label><input id="w_client" data-w="client" list="cl" value="${esc(o.client)}" placeholder="اكتب أو اختر" autocomplete="off"><datalist id="cl">${cl.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div><div><label for="w_phone">الجوال</label><input id="w_phone" data-w="phone" inputmode="tel" value="${esc(o.phone)}"></div></div>
+  <div class="mu" id="cinfo"></div>
+  <div class="two"><div><label for="w_supplier">المورد *</label>${wsel(lists.suppliers.map(s=>[s,supFull(s)]),o.supplier,"supplier",1)}</div><div><label for="w_marketer">المسوق</label>${own?`<input id="w_marketer" value="${esc(ME.mk)}" disabled>`:wsel(lists.marketers,o.marketer,"marketer",1)}</div></div>
+  <div class="two"><div><label for="w_sale">سعر البيع (إجمالي) *</label><div class="cur"><input id="w_sale" data-w="sale" type="number" inputmode="decimal" value="${o.sale??""}">${curSel('data-w="saleCur" aria-label="عملة البيع"',o.saleCur)}</div></div><div><label for="w_cost">التكلفة (إجمالي)</label><div class="cur"><input id="w_cost" data-w="cost" type="number" inputmode="decimal" value="${o.cost??""}">${curSel('data-w="costCur" aria-label="عملة التكلفة"',o.costCur)}</div></div></div>
+  <div id="rtrow"><label for="w_rate">سعر الصرف لهذا الطلب (جنيه لكل 1 ريال) *</label><div class="cur"><input id="w_rate" data-w="rate" type="number" step="0.0001" inputmode="decimal" value="${o.rate}"><button type="button" class="btn s" id="rtb">الرسمي ${nf4(lists.fx.rate)}</button></div></div>
+  <label for="m_${k}">${tl}</label><input id="m_${k}" data-m="${k}" type="date" value="${esc(o.meta[k]||"")}">
   <div class="card" id="pv" style="margin-top:8px"></div>
-  <div class="two"><div><label for="w_due">موعد سداد المتبقي (اختياري)</label><input id="w_due" type="date" data-w="due" value="${esc(o.due||"")}"></div><div><label for="w_source">حساب التحويل الافتراضي</label>${wsel(lists.sources,o.source,"source",!can("own"))}</div></div>`}
+  <details class="more" id="more" ${W.more?"open":""}><summary>خيارات إضافية (اختياري)</summary>
+  <div class="two"><div><label for="w_date">تاريخ الطلب</label><input id="w_date" type="date" data-w="date" value="${o.date}"></div><div><label for="w_pax">عدد الأفراد</label><input id="w_pax" type="number" min="1" inputmode="numeric" data-w="pax" value="${esc(o.pax||1)}"></div></div>
+  ${pk.length?`<label for="w_pkg">الباقة (تملأ الأسعار تلقائيًا)</label><select id="w_pkg" data-pk>${opts(pk.map(p=>[p.id,p.name]),o.pkg,1)}</select>`:""}
+  ${G.length?`<label for="w_group">الفوج</label><select id="w_group" data-w="group">${opts(G.map(g=>[g.id,g.name+" · "+dSh(g.date)]),o.group,1)}</select>`:""}
+  ${o.service?`<div class="two">${tf.filter(f=>f[0]!==k).map(fld).join("")}</div>`:""}
+  <label for="w_tr">أسماء المعتمرين (اسم في كل سطر)</label><textarea id="w_tr" rows="2" data-tr>${esc((o.travelers||[]).join("\n"))}</textarea>
+  <label for="m_note">ملاحظات</label><textarea id="m_note" rows="2" data-m="note">${esc(o.meta.note||"")}</textarea>
+  <label for="w_email">البريد الإلكتروني</label><input id="w_email" data-w="email" type="email" value="${esc(o.email)}">
+  <label for="w_joPct">نسبة جو عمرة من الربح: <b id="pv_p">${o.joPct}</b>%</label><input id="w_joPct" class="rg" type="range" min="0" max="100" data-w="joPct" value="${o.joPct}" ${own?"disabled":""}>
+  ${own?"":`<label for="w_mkFix">عمولة ثابتة للمسوق (ج.م) — تحلّ محل النسبة</label><input id="w_mkFix" data-w="mkFix" type="number" inputmode="decimal" value="${o.mkFix||""}">`}
+  <div class="two"><div><label for="w_due">موعد سداد المتبقي</label><input id="w_due" type="date" data-w="due" value="${esc(o.due||"")}"></div><div><label for="w_source">حساب التحويل الافتراضي</label>${wsel(lists.sources,o.source,"source",!own)}</div></div>
+  <label for="w_status">حالة الطلب</label><select id="w_status" data-w="status" ${o.status===CN?"disabled":""}>${opts(SO,o.status)}</select>
+  ${W.edit?"":`${sep("دفعات أولية")}<div class="two"><div><label for="p2">العميل ← جو عمرة</label><div class="cur"><input id="p2" data-p="c_jo" type="number" inputmode="decimal" value="${W.pay.c_jo}">${curSel('data-p="c_jo_cur" aria-label="العملة"',W.pay.c_jo_cur)}</div></div><div><label for="p1">العميل ← المورد</label><div class="cur"><input id="p1" data-p="c_sup" type="number" inputmode="decimal" value="${W.pay.c_sup}">${curSel('data-p="c_sup_cur" aria-label="العملة"',W.pay.c_sup_cur)}</div></div></div><div class="two"><div><label for="p3">تاريخ الدفع</label><input id="p3" data-p="date" type="date" value="${W.pay.date}"></div><div><label for="p4">الحساب المستلِم</label><select id="p4" data-p="source">${opts(lists.sources,W.pay.source,1)}</select></div></div>`}
+  <div class="card" id="rv" style="margin-top:8px"></div></details>`}
 function pv(){const o=W.o,e=$("pv");if(!e)return;const c=calc({...o,status:"جديد",payments:[]}),sar=o.costCur==="SAR"||o.saleCur==="SAR",jp=c.profit>0?n(o.joPct):0;
   $("pv_p").textContent=o.joPct;$("rtrow").hidden=!sar;
   e.innerHTML=(sar?`<div class="mu">التكلفة ${fm(c.costE)} · البيع ${fm(c.saleE)} (بسعر ${nf4(c.r)})</div>`:"")+`<div class="row"><span>الربح الكلي</span><b class="${c.profit<0?"bad":"ok"}">${fm(c.profit)}</b></div><div class="split" ${c.profit<=0?'style="background:var(--bad)"':""}><i style="width:${jp}%"></i><u ${c.profit<=0?'style="background:var(--bad)"':""}></u></div><div class="row mu"><span>🟡 جو عمرة ${fm(c.jo)}</span><span>🟢 المسوق ${fm(c.mk)}</span><span>هامش ${pct(c.profit,c.saleE)}</span></div>`+pvWarn(o,c)}
@@ -62,17 +65,12 @@ function pvWarn(o,c){const w=[],fx=n(lists.fx.rate),mism=o.costCur!==o.saleCur;
   return w.length?`<div class="card" style="border-color:var(--bad);margin-top:8px">${w.map(x=>`<div class="bad">⚠️ ${esc(x)}</div>`).join("")}</div>`:""}
 function rv(){const o=W.o,e=$("rv");if(!e)return;const c=calc({...o,status:"جديد",payments:[...(o.payments||[]),{type:"c_sup",amount:W.pay.c_sup,cur:W.pay.c_sup_cur},{type:"c_jo",amount:W.pay.c_jo,cur:W.pay.c_jo_cur}]});
   e.innerHTML=`<div class="row"><span>مديونية العميل بعد الدفعات</span><b class="${cls(c.debt)}">${fm(Math.max(c.debt,0))}</b></div><div class="row"><span>مستحق للمورد على جو عمرة</span><b class="${cls(c.supDue)}">${fm(Math.max(c.supDue,0))}</b></div>${o.costCur==="SAR"?`<div class="row mu"><span>المستحق للمورد بالريال</span><b>${fc(Math.max(c.supDueNat,0),"SAR")}</b></div>`:""}`}
-function s4(){const o=W.o,c=calc({...o,status:"جديد"});if(!W.pt){W.pay.c_sup_cur=o.costCur;W.pay.c_jo_cur=o.saleCur}
-  const am=(v,cu,e)=>fc(v,cu)+(cu==="SAR"?` ≈ ${fm(e)}`:""),SO=STS.filter(x=>x!==CN||o.status===CN);
-  return`<div class="card pt"><table style="white-space:normal">${[["الخدمة",svcIcon(o.service)+" "+o.service],["التاريخ",dAr(o.date)],["العميل",o.client+(o.phone?" · "+o.phone:"")],["المعتمرون",paxOf(o)+(o.group&&grp(o.group)?" · فوج "+grp(o.group).name:"")],["المورد",supFull(o.supplier)],["المسوق",o.marketer||"—"],["سعر البيع",am(o.sale,o.saleCur,c.saleE)],["التكلفة",am(o.cost,o.costCur,c.costE)],["الربح الكلي",fm(c.profit)],["جو عمرة ("+o.joPct+"%)",fm(c.jo)],["المسوق",fm(c.mk)],["موعد السداد",o.due?dAr(o.due):"—"]].map(r=>`<tr><td class="mu">${r[0]}</td><td><b>${esc(r[1])}</b></td></tr>`).join("")}</table></div>
-  <label for="w_status">حالة الطلب</label><select id="w_status" data-w="status" ${o.status===CN?"disabled":""}>${opts(SO,o.status)}</select><div class="mu">اختر «عرض سعر» إن لم يؤكد العميل بعد؛ لا يدخل في الأرقام حتى تحوّله لطلب.</div>
-  ${W.edit?"":`${sep("دفعات أولية (اختياري)")}<label for="p1">العميل ← المورد</label><div class="cur"><input id="p1" data-p="c_sup" type="number" inputmode="decimal" value="${W.pay.c_sup}">${curSel('data-p="c_sup_cur" aria-label="العملة"',W.pay.c_sup_cur)}</div><label for="p2">العميل ← جو عمرة</label><div class="cur"><input id="p2" data-p="c_jo" type="number" inputmode="decimal" value="${W.pay.c_jo}">${curSel('data-p="c_jo_cur" aria-label="العملة"',W.pay.c_jo_cur)}</div><div class="two"><div><label for="p3">تاريخ الدفع</label><input id="p3" data-p="date" type="date" value="${W.pay.date}"></div><div><label for="p4">الحساب المستلِم</label><select id="p4" data-p="source">${opts(lists.sources,W.pay.source,1)}</select></div></div>`}
-  <div class="card" id="rv" style="margin-top:8px"></div>`}
 function applyPkg(){const o=W.o,p=pkgOf(o.pkg);if(!p)return;const room=o.meta.room&&p.prices[o.meta.room]?o.meta.room:Object.keys(p.prices)[0];if(!room)return;
   o.meta.room=o.meta.room||room;const pr=p.prices[room]||{},px=paxOf(o);o.cost=r2(n(pr.c)*px);o.sale=r2(n(pr.s)*px);o.costCur=p.costCur;o.saleCur=p.saleCur;if(p.supplier)o.supplier=p.supplier;
   if(p.days&&!o.meta.days)o.meta.days=p.days;if(!o.meta.title)o.meta.title=p.name}
 function bindW(){const q=s=>document.querySelectorAll("#sheet "+s);
-  q("[data-svc]").forEach(b=>b.onclick=()=>{if(W.o.service!==b.dataset.svc){W.o.service=b.dataset.svc;if(W.o.marketer&&!W.pctT){const d=mkDef(W.o.marketer,W.o.service,W.o.pax);W.o.joPct=d.pct;if(!W.fixT)W.o.mkFix=d.fix||""}const nt=W.o.meta.note;W.o.meta=nt?{note:nt}:{};W.o.pkg=""}step()});
+  q("[data-svc]").forEach(b=>b.onclick=()=>{if(W.o.service!==b.dataset.svc){const tv=W.o.meta[tk(W.o)];W.o.service=b.dataset.svc;if(W.o.marketer&&!W.pctT){const d=mkDef(W.o.marketer,W.o.service,W.o.pax);W.o.joPct=d.pct;if(!W.fixT)W.o.mkFix=d.fix||""}const nt=W.o.meta.note;W.o.meta={};if(nt)W.o.meta.note=nt;if(tv)W.o.meta[tk(W.o)]=tv;W.o.pkg=""}step()});
+  {const md=$("more");if(md)md.ontoggle=()=>{W.more=md.open}}
   q("[data-m]").forEach(e=>e.oninput=()=>{W.o.meta[e.dataset.m]=e.value;if(e.dataset.m==="room"&&W.o.pkg){W.o.meta.room=e.value;applyPkg();toast("تم تحديث السعر من الباقة")}});
   q("[data-tr]").forEach(e=>e.oninput=()=>{W.o.travelers=e.value.split("\n").map(s=>s.trim()).filter(Boolean);const pe=$("w_pax");if(W.o.travelers.length>n(W.o.pax)){W.o.pax=W.o.travelers.length;if(pe)pe.value=W.o.pax}});
   q("[data-pk]").forEach(e=>e.onchange=()=>{W.o.pkg=e.value;if(e.value){applyPkg();step();toast("تم تطبيق الباقة على المورد والأسعار")}});
@@ -94,13 +92,17 @@ function bindW(){const q=s=>document.querySelectorAll("#sheet "+s);
     pv()});
   pv();rv()}
 let saving=false;
-async function next(){if(saving)return;const o=W.o,s=W.step;
-  if(s===1){if(!o.service)return toast("اختر الخدمة",1);if(!(n(o.pax)>=1))return toast("عدد المعتمرين يجب أن يكون 1 على الأقل",1);const td=o.meta.travel||o.meta.dep;if(td&&td<o.date&&!await ask("تاريخ السفر أقدم من تاريخ الطلب. متابعة؟"))return}
-  if(s===2){if(!(o.client||"").trim())return toast("اسم العميل مطلوب",1);if(o.phone&&String(o.phone).replace(/\D/g,"").length<7)return toast("رقم الجوال غير صحيح (7 أرقام على الأقل)",1);if(o.email&&!/^\S+@\S+\.\S+$/.test(o.email))return toast("البريد غير صحيح",1)}
-  if(s===3){if(!o.supplier)return toast("اختر المورد",1);if(!(n(o.sale)>0))return toast("أدخل سعر البيع",1);if(n(o.cost)<0)return toast("التكلفة غير صحيحة",1);
-    if((o.costCur==="SAR"||o.saleCur==="SAR")&&!(n(o.rate)>0))return toast("أدخل سعر الصرف",1);
-    if(calc({...o,status:"جديد",payments:[]}).profit<0&&!await ask("التكلفة أعلى من سعر البيع (خسارة). متابعة؟"))return}
-  if(s<4){W.step++;step();return}
+async function next(){if(saving)return;const o=W.o,more=m=>{W.more=true;const d=$("more");if(d)d.open=true;return toast(m,1)};
+  if(!o.service)return toast("اختر الخدمة",1);
+  if(!(o.client||"").trim())return toast("اسم العميل مطلوب",1);
+  if(o.phone&&String(o.phone).replace(/\D/g,"").length<7)return toast("رقم الجوال غير صحيح (7 أرقام على الأقل)",1);
+  if(!o.supplier)return toast("اختر المورد",1);
+  if(!(n(o.sale)>0))return toast("أدخل سعر البيع",1);if(n(o.cost)<0)return toast("التكلفة غير صحيحة",1);
+  if((o.costCur==="SAR"||o.saleCur==="SAR")&&!(n(o.rate)>0))return toast("أدخل سعر الصرف",1);
+  if(!(n(o.pax)>=1))return more("عدد الأفراد يجب أن يكون 1 على الأقل");
+  if(o.email&&!/^\S+@\S+\.\S+$/.test(o.email))return more("البريد غير صحيح");
+  const td=o.meta.travel||o.meta.dep;if(td&&td<o.date&&!await ask("تاريخ السفر أقدم من تاريخ الطلب. متابعة؟"))return;
+  if(calc({...o,status:"جديد",payments:[]}).profit<0&&!await ask("التكلفة أعلى من سعر البيع (خسارة). متابعة؟"))return;
   const t=tplFor(o.service),parts=t.map(f=>o.meta[f[0]]?(f[0]==="free"?o.meta[f[0]]:f[1]+": "+o.meta[f[0]]):"").filter(Boolean);if(o.meta.note)parts.push(o.meta.note);
   const out={...o,mkFix:n(o.mkFix),client:(o.client||"").trim(),details:parts.length?parts.join(" · "):o.details||"",cost:n(o.cost),sale:n(o.sale),joPct:n(o.joPct),rate:n(o.rate)||n(lists.fx.rate),costCur:cc(o.costCur),saleCur:cc(o.saleCur),status:o.status||"جديد",pax:Math.max(1,n(o.pax)||1)};
   const tf=tplFor(o.service).map(f=>f[0]);out.travel=(o.meta.travel||o.meta.dep||((grp(o.group)||{}).date)||(tf.includes("travel")||tf.includes("dep")?"":o.travel)||"");

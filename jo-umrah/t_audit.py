@@ -64,13 +64,13 @@ async def main():
         ok(r=={"plat":False,"inst":False,"stg":False},f"duplicate is independent {r}")
 
         # 7 editing keeps the travel date
-        r=await ev("""(async()=>{await save({...B,id:'GU-0007',client:'ز',sale:1000,cost:500,travel:'2026-12-20',details:'x'});form('GU-0007');W.step=4;await next();return orders.find(o=>o.id==='GU-0007').travel})()""")
+        r=await ev("""(async()=>{await save({...B,id:'GU-0007',client:'ز',sale:1000,cost:500,travel:'2026-12-20',details:'x'});form('GU-0007');await next();return orders.find(o=>o.id==='GU-0007').travel})()""")
         ok(r=="2026-12-20",f"edit keeps travel date ({r})")
 
         # 8 wizard edit keeps a payment another user added meanwhile
         r=await ev("""(async()=>{await save({...B,id:'GU-0008',client:'ح',sale:1000,cost:500});form('GU-0008');
           const x=clone(orders.find(o=>o.id==='GU-0008'));x.payments=[{type:'c_jo',amount:400,cur:'EGP',date:'2026-11-15',source:'حساب توعية CIB'}];await ext(x);
-          W.o.details='edited';W.step=4;await next();const o=orders.find(o=>o.id==='GU-0008');return[o.payments.length,o.payments[0]&&o.payments[0].amount]})()""")
+          W.o.details='edited';await next();const o=orders.find(o=>o.id==='GU-0008');return[o.payments.length,o.payments[0]&&o.payments[0].amount]})()""")
         ok(r==[1,400],f"wizard edit keeps concurrent payment {r}")
 
         # 9 order detail refuses to overwrite a newer copy
