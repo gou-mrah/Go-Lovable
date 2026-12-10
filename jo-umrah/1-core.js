@@ -102,6 +102,8 @@ function agg(list,kf){const m={};list.forEach(o=>{const k=kf(o)||UNK;(m[k]=m[k]|
 const expE=x=>conv(x.amount,x.cur,"EGP",n(x.rate)||n(lists.fx.rate));
 const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||""));
 /* مكافآت (+) وخصومات (−) المسوقين بالجنيه: المكافأة تزيد مستحقه وتنقص صافي ربح الشركة، والخصم بالعكس */
+/* «ربح جو عمرة» بطاقة واحدة = نصيب الشركة من الطلبات ± فروق العملة − المصروفات − صافي مكافآت المسوقين */
+const joNet=T=>T.jo+T.fxd+sf()-EXPF().reduce((a,x)=>a+expE(x),0)-adjSum();
 const adjSum=(mk,m)=>ST.adj.filter(x=>(mk===undefined||x.mk===mk)&&(m?(x.date||"").startsWith(m):inRange(x.date||""))).reduce((a,x)=>a+n(x.amount),0);
 /* المبلغ غير المخصص من دفعات المسوق المجمّعة (يغطي مكافأته) */
 const mkCredit=mk=>ST.bulk.filter(b=>b.type==="mk"&&(mk===undefined||b.party===mk)&&inRange(b.date||"")&&n(b.credit)>0).reduce((a,b)=>a+conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),0);
