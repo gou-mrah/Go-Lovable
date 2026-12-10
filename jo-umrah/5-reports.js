@@ -4,17 +4,17 @@ function monthsSpan(L){if(F.from&&F.to){const a=F.from.slice(0,7),b=F.to.slice(0
 function report(k,list){const T=S(list),EX=EXPF(),ex=EX.reduce((a,x)=>a+expE(x),0);
   if(k==="jo"){const g=agg(list,o=>(o.date||"").slice(0,7)),exm={};EX.forEach(x=>{const m=(x.date||"").slice(0,7);exm[m]=(exm[m]||0)+expE(x)});
     const ms=[...new Set([...g.map(x=>x.k),...Object.keys(exm),...sfMonths()])].sort(),gm=Object.fromEntries(g.map(x=>[x.k,x])),Z=S([]);
-    const rows=ms.map(m=>{const x=gm[m]||Z,e=exm[m]||0,f=x.fxd+sf(m);return[mAr(m),x.n,x.sale,x.cost,x.profit,x.jo,x.mk,f,e,x.jo+f-e]});
+    const AJ=adjSum(),rows=ms.map(m=>{const x=gm[m]||Z,e=exm[m]||0,f=x.fxd+sf(m),a=adjSum(undefined,m);return[mAr(m),x.n,x.sale,x.cost,x.profit,x.jo,x.mk,a,f,e,x.jo+f-e-a]});
     return{name:"تقرير جو عمرة",title:"تقرير أداء جو عمرة",
-    kpis:[K("إجمالي المبيعات",T.sale),K("إجمالي التكلفة",T.cost),K("الربح الكلي",T.profit),K("هامش الربح",pct(T.profit,T.sale)),K("ربح جو عمرة",T.jo),K("فروق العملة (تشمل تسوية الشريك)",T.fxd+sf(),T.fxd+sf()<0?"bad":"ok"),K("المصروفات",ex,"bad"),K("صافي الربح",T.jo+T.fxd+sf()-ex,T.jo+T.fxd+sf()-ex<0?"bad":"ok"),K("ربح المسوقين",T.mk),K("مديونيات العملاء",T.debt,"bad"),K("مستحق للموردين",T.supDue,"bad"),K("المعتمرون",T.pax,"",1)],
-    chart:{t:"صافي الربح شهريًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[9]}))},
-    cols:["الشهر","الطلبات","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","ربح المسوقين","فروق العملة","المصروفات","صافي الربح"],rows,
-    total:["الإجمالي",T.n,T.sale,T.cost,T.profit,T.jo,T.mk,T.fxd+sf(),ex,T.jo+T.fxd+sf()-ex]}}
+    kpis:[K("إجمالي المبيعات",T.sale),K("إجمالي التكلفة",T.cost),K("الربح الكلي",T.profit),K("هامش الربح",pct(T.profit,T.sale)),K("ربح جو عمرة",T.jo),K("فروق العملة (تشمل تسوية الشريك)",T.fxd+sf(),T.fxd+sf()<0?"bad":"ok"),K("المصروفات",ex,"bad"),K("مكافآت المسوقين (صافي)",AJ,AJ>0?"bad":"ok"),K("صافي الربح",T.jo+T.fxd+sf()-ex-AJ,T.jo+T.fxd+sf()-ex-AJ<0?"bad":"ok"),K("ربح المسوقين",T.mk),K("مديونيات العملاء",T.debt,"bad"),K("مستحق للموردين",T.supDue,"bad"),K("المعتمرون",T.pax,"",1)],
+    chart:{t:"صافي الربح شهريًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[10]}))},
+    cols:["الشهر","الطلبات","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","ربح المسوقين","مكافآت المسوقين","فروق العملة","المصروفات","صافي الربح"],rows,
+    total:["الإجمالي",T.n,T.sale,T.cost,T.profit,T.jo,T.mk,AJ,T.fxd+sf(),ex,T.jo+T.fxd+sf()-ex-AJ]}}
   if(k==="mk"){const g=agg(list,o=>o.marketer),sp=monthsSpan(list),rk=g.filter(x=>x.k!==UNK).sort((a,b)=>b.sale-a.sale);
-    const rows=g.map(x=>{const tg=n((lists.meta.marketers[x.k]||{}).target)*sp;return[x.k,x.n,x.sale,x.profit,x.mk,x.jm,x.mkDue,tg||"",tg?pct(x.sale,tg):"—"]});
-    return{name:"تقرير المسوقين",title:"المسوقون: العمولات والأهداف",kpis:[K("إجمالي العمولات",T.mk),K("المصروف للمسوقين",T.jm),K("المتبقي للمسوقين",T.mkDue,"bad"),K("الأعلى مبيعًا",rk[0]?rk[0].k:"—","",1),K("أشهر الفترة",sp,"",1)],
+    const AJ=adjSum(),CR=mkCredit(),rows=g.map(x=>{const tg=n((lists.meta.marketers[x.k]||{}).target)*sp,a=adjSum(x.k),c=mkCredit(x.k);return[x.k,x.n,x.sale,x.profit,x.mk,a,x.jm+c,x.mkDue+a-c,tg||"",tg?pct(x.sale,tg):"—"]});
+    return{name:"تقرير المسوقين",title:"المسوقون: العمولات والأهداف",kpis:[K("إجمالي العمولات",T.mk),K("مكافآت / خصومات",AJ),K("المصروف للمسوقين",T.jm+CR),K("المتبقي للمسوقين",T.mkDue+AJ-CR,"bad"),K("الأعلى مبيعًا",rk[0]?rk[0].k:"—","",1),K("أشهر الفترة",sp,"",1)],
     chart:{t:"لوحة الصدارة: المبيعات (ج.م)",items:rk.map((x,i)=>({l:(i<3?["🥇","🥈","🥉"][i]+" ":"")+x.k,v:x.sale}))},
-    cols:["المسوق","الطلبات","المبيعات","الربح الكلي","العمولة","المصروف","المتبقي","الهدف","التحقيق"],rows,total:["الإجمالي",T.n,T.sale,T.profit,T.mk,T.jm,T.mkDue,"",""]}}
+    cols:["المسوق","الطلبات","المبيعات","الربح الكلي","العمولة","مكافأة / خصم","المصروف","المتبقي","الهدف","التحقيق"],rows,total:["الإجمالي",T.n,T.sale,T.profit,T.mk,AJ,T.jm+CR,T.mkDue+AJ-CR,"",""]}}
   if(k==="sup"){const g=agg(list,o=>o.supplier);const cr=p=>ST.bulk.filter(b=>b.type==="sup"&&b.party===p).reduce((a,b)=>a+conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),0);
     return{name:"تقرير الموردين",title:"الموردون والمستحقات",kpis:[K("إجمالي التكلفة",T.cost),K("مدفوع من العملاء للموردين",T.cs),K("مدفوع من جو عمرة",T.js),K("المستحق للموردين",T.supDue,"bad"),K("أرصدة على الحساب",g.reduce((a,x)=>a+cr(x.k),0))],
     chart:{t:"المستحق لكل مورد (ج.م)",items:g.map(x=>({l:x.k,v:x.supDue}))},
@@ -25,7 +25,7 @@ function report(k,list){const T=S(list),EX=EXPF(),ex=EX.reduce((a,x)=>a+expE(x),
     cols:["الخدمة","الطلبات","المعتمرون","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","هامش الربح","نسبة من المبيعات"],rows:g.map(x=>[x.k,x.n,x.pax,x.sale,x.cost,x.profit,x.jo,pct(x.profit,x.sale),pct(x.sale,T.sale)]),total:["الإجمالي",T.n,T.pax,T.sale,T.cost,T.profit,T.jo,pct(T.profit,T.sale),"100%"]}}
   if(k==="cmp"){const all=VO().filter(LIVE),end=(F.to||today()).slice(0,7),ms=[];for(let i=11;i>=0;i--)ms.push(addM(end,-i));
     const st=m=>S(all.filter(o=>(o.date||"").startsWith(m))),exm=m=>ST.expenses.filter(x=>(x.date||"").startsWith(m)).reduce((a,x)=>a+expE(x),0),ch=(a,b)=>b?((a-b)/Math.abs(b)*100).toFixed(1)+"%":"—";
-    const rows=ms.map(m=>{const x=st(m),p=st(addM(m,-1)),y=st(addM(m,-12)),e=exm(m);return[mAr(m),x.n,x.sale,ch(x.sale,p.sale),y.sale,ch(x.sale,y.sale),x.jo,x.jo+x.fxd+sf(m)-e]});
+    const rows=ms.map(m=>{const x=st(m),p=st(addM(m,-1)),y=st(addM(m,-12)),e=exm(m);return[mAr(m),x.n,x.sale,ch(x.sale,p.sale),y.sale,ch(x.sale,y.sale),x.jo,x.jo+x.fxd+sf(m)-e-adjSum(undefined,m)]});
     const cur=st(end),prev=st(addM(end,-1)),ly=st(addM(end,-12));
     return{name:"المقارنات",title:"مقارنة الأشهر والمواسم",sub:"آخر 12 شهرًا حتى "+mAr(end),kpis:[K("مبيعات "+mAr(end),cur.sale),K("مقابل الشهر السابق",ch(cur.sale,prev.sale),cur.sale>=prev.sale?"ok":"bad",1),K("مقابل نفس الشهر العام الماضي",ch(cur.sale,ly.sale),cur.sale>=ly.sale?"ok":"bad",1)],
     chart:{t:"المبيعات آخر 12 شهرًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[2]}))},cols:["الشهر","الطلبات","المبيعات","تغير عن الشهر السابق","نفس الشهر العام الماضي","تغير سنوي","ربح جو عمرة","صافي الربح"],rows}}

@@ -1,0 +1,62 @@
+# Tests for marketer bonuses/deductions. Usage: LIBS=<path>/node_modules python3 t_adj.py
+import os,asyncio,json
+from playwright.async_api import async_playwright
+D=os.path.dirname(os.path.abspath(__file__))
+MOCK=open(os.path.join(D,"mock.js")).read()
+LIB=os.environ.get("LIBS","node_modules")
+L={"xlsx":LIB+"/xlsx/dist/xlsx.full.min.js","html2canvas":LIB+"/html2canvas/dist/html2canvas.min.js","jspdf":LIB+"/jspdf/dist/jspdf.umd.min.js"}
+CH=os.environ.get("CHROME","/opt/pw-browsers/chromium")
+fails=[];errs=[]
+def ok(c,m):
+    print(("PASS " if c else "FAIL ")+m)
+    if not c: fails.append(m)
+async def rt(route):
+    u=route.request.url
+    for k,v in L.items():
+        if "cdnjs" in u and k in u and os.path.exists(v): return await route.fulfill(path=v,content_type="application/javascript")
+    if "fonts.g" in u or "cdnjs" in u: return await route.abort()
+    await route.continue_()
+SETUP=r"""(async()=>{window.ask=async()=>true;
+ lists.meta.sources['حساب شخصي']={kind:'pr',cur:'SAR',owner:'نور'};lists.meta.sources['حساب توعية CIB']={open:100000};
+ window.B={status:'مؤكد',service:'برنامج عمرة',supplier:'رواد البيت',marketer:'سارة دنيور',joPct:65,pax:1,meta:{},date:'2026-11-14',rate:14.26,saleCur:'EGP',costCur:'EGP',payments:[]};
+ window.ext=async o=>{await db.collection('orders').doc(o.id).set(o);await new Promise(r=>setTimeout(r,30))};})()"""
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path=CH if os.path.exists(CH) else None,args=["--no-sandbox"])
+        pg=await (await b.new_context(locale="ar-EG",viewport={"width":390,"height":844})).new_page()
+        pg.on("pageerror",lambda e:errs.append(str(e)))
+        await pg.add_init_script(MOCK);await pg.route("**/*",rt);await pg.goto("file://"+os.path.join(D,"jo-umrah-v4.html"));await pg.wait_for_timeout(700)
+        ev=pg.evaluate;await ev(SETUP);W=lambda t=250:pg.wait_for_timeout(t)
+        # Karima: profit 2000 at 50% -> commission 1000; bonus +1000. Abdelrahman: commission 1500, deduction -700
+        r=await ev("""(async()=>{F.from='';F.to='';
+          await save({...B,id:'GU-0101',client:'ك',marketer:'كريمة',joPct:50,sale:12000,cost:10000});
+          await save({...B,id:'GU-0102',client:'ع',marketer:'عبدالرحمن',joPct:50,sale:13000,cost:10000});
+          const before=report('jo',VO().filter(LIVE));
+          await put('adj',{id:'A1',mk:'كريمة',date:'2026-11-30',amount:1000,note:'مكافأة نوفمبر'});
+          await put('adj',{id:'A2',mk:'عبدالرحمن',date:'2026-11-30',amount:-700,note:'خصم'});
+          await new Promise(r=>setTimeout(r,50));
+          const jo=report('jo',VO().filter(LIVE)),mk=report('mk',VO().filter(LIVE));
+          const net=s=>s.total[s.total.length-1];
+          const row=(s,k)=>s.rows.find(x=>x[0]===k);
+          const st=stmt('marketer','كريمة')[0].close,st2=stmt('marketer','عبدالرحمن')[0].close;
+          return{dNet:net(before)-net(jo),k:row(mk,'كريمة').slice(4,8),a:row(mk,'عبدالرحمن').slice(4,8),st,st2}})()""")
+        ok(abs(r["dNet"]-300)<0.01,f"company net profit reduced by net bonuses (1000-700=300) {r['dNet']}")
+        ok(r["k"]==[1000,1000,0,2000] and r["a"]==[1500,-700,0,800],f"marketer report: commission, bonus, paid, remaining {r['k']} {r['a']}")
+        ok(abs(r["st"]-2000)<0.01 and abs(r["st2"]-800)<0.01,f"marketer statements include bonus/deduction {r['st']} {r['st2']}")
+        # paying Karima 2000 as one bulk payment: 1000 to the order, 1000 stays as credit and settles the bonus
+        r=await ev("""(async()=>{const bb={id:'BK1',type:'mk',party:'كريمة',amount:2000,cur:'EGP',rate:14.5,date:'2026-12-01',source:'حساب توعية CIB',note:''};
+          const {plan,left}=allocPlan('mk','كريمة',2000,'EGP',14.5);await bulkExec(bb,plan,left);await new Promise(r=>setTimeout(r,50));
+          const mk=report('mk',VO().filter(LIVE)),k=mk.rows.find(x=>x[0]==='كريمة');return[k[6],k[7],stmt('marketer','كريمة')[0].close]})()""")
+        ok(r==[2000,0,0],f"bulk payment covers commission + bonus -> nothing left {r}")
+        # UI: statement shows the list and the form saves a deduction
+        await ev("F.tab='f';F.fin='st';F.stK='marketer';F.stP='كريمة';renderNow()");await W()
+        ok(await pg.is_visible("#adjN") and await ev("document.querySelectorAll('[data-ajd]').length")==1,"statement lists bonuses with add button")
+        await pg.click("#adjN");await W();await pg.select_option("#aj_t","-");await pg.fill("#aj_a","250");await pg.fill("#aj_n","تأخير");await pg.click("#aj_s");await W(400)
+        r=await ev("ST.adj.filter(x=>x.mk==='كريمة').map(x=>x.amount).sort((a,b)=>a-b)")
+        ok(r==[-250,1000],f"form saves a deduction as negative {r}")
+        r=await ev("""(async()=>{F.tab='d';renderNow();F.tab='r';F.rep='mk';renderNow();F.tab='r';F.rep='jo';renderNow();F.tab='r';F.rep='cmp';renderNow();
+          const od=window.dl;let blob;window.dl=(n,b)=>{blob=b};F.tab='s';F.ss='data';renderNow();$('d_ex').onclick();await new Promise(r=>setTimeout(r,30));window.dl=od;return JSON.parse(await blob.text()).adj.length})()""")
+        ok(r==3,f"screens render and backup includes bonuses ({r})")
+        await b.close()
+    print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
+asyncio.run(main())

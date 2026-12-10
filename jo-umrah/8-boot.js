@@ -22,7 +22,7 @@ async function init(){render();const tm=setTimeout(()=>{if(!ready){ready=true;re
   setSt("ok");
   const subErr=()=>{setSt("err");if(!subErr.t){subErr.t=1;toast("انقطع التحديث المباشر من قاعدة البيانات — أعد تحميل الصفحة قبل أي تعديل",1)}};
   const sub=(col,f)=>db.collection(col).onSnapshot(s=>{f(s.docs.map(d=>clone(d.data())).filter(x=>x&&x.id));CC=new WeakMap();render()},subErr);
-  sub("orders",a=>{orders=a;ready=true;clearTimeout(tm)});["expenses","transfers","bulk","trash","bank"].forEach(k=>sub(k,a=>{ST[k]=a}));
+  sub("orders",a=>{orders=a;ready=true;clearTimeout(tm)});["expenses","transfers","bulk","trash","bank","adj"].forEach(k=>sub(k,a=>{ST[k]=a}));
   db.doc("settings/bankrules").onSnapshot(s=>{BR=s.exists?clone(s.data()||{rules:[]}):{rules:[]};if(!BR.rules)BR.rules=[]},()=>{});
   db.doc("settings/lists").onSnapshot(s=>{if(s.exists)lists=mergeLists(clone(s.data()));render()},()=>{});
   db.doc("settings/roles").onSnapshot(s=>{ROLES=s.exists?clone(s.data()||{u:{}}):{u:{}};render()},()=>{});

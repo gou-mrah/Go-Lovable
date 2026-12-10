@@ -73,6 +73,7 @@ function stmtRows(k,p){const R=[];
     ST.bulk.filter(b=>b.type==="sup"&&b.party===p&&n(b.credit)>0).forEach(b=>R.push({d:b.date,desc:"دفعة على الحساب غير مخصصة",ref:b.id,a:0,b:n(b.credit),cur:cc(b.cur)}))}
   if(k==="marketer"){orders.filter(o=>LIVE(o)&&o.marketer===p).forEach(o=>{const c=C(o);if(c.mk)R.push({d:o.date,desc:"عمولة — "+o.service+" · "+(o.client||""),ref:o.id,a:c.mk,b:0,cur:"EGP"});
     (o.payments||[]).forEach(q=>{if(q.type==="jo_mk")R.push({d:q.date,desc:PT.jo_mk+(q.bulk?" (دفعة مجمّعة)":""),ref:o.id,a:0,b:conv(q.amount,q.cur,"EGP",n(q.rate)||c.r),cur:"EGP"})})});
+    ST.adj.filter(x=>x.mk===p).forEach(x=>R.push({d:x.date,desc:(n(x.amount)>=0?"مكافأة":"خصم")+(x.note?" — "+x.note:""),ref:x.id,a:n(x.amount),b:0,cur:"EGP"}));
     ST.bulk.filter(b=>b.type==="mk"&&b.party===p&&n(b.credit)>0).forEach(b=>R.push({d:b.date,desc:"دفعة على الحساب غير مخصصة",ref:b.id,a:0,b:conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),cur:"EGP"}))}
   if(k==="acct"){const cur=acCur(p);moves().filter(x=>x.a===p).forEach(x=>R.push({d:x.d,desc:x.desc,ref:x.ref,a:x.v>0?x.v:0,b:x.v<0?-x.v:0,cur}))}
   return R.sort((x,y)=>(x.d||"").localeCompare(y.d||""))}
@@ -89,9 +90,22 @@ function fStmt(){const ks=can("all")?["client","supplier","marketer","acct"]:["m
   h+=`<div class="kg">${s.secs.map(x=>kpi(SK[F.stK].bal+" — "+CUR[x.cur],fc(x.close,x.cur),1,x.close>0.5&&F.stK!=="acct"?"":"",`أول الفترة ${nf(x.open)} · ${SK[F.stK].a} ${nf(x.tA)} · ${SK[F.stK].b} ${nf(x.tB)}`)).join("")}</div>
   <div class="row" style="margin:10px 0"><b>${esc(s.title)}</b><div class="row"><button class="btn g" id="sx">Excel</button><button class="btn" id="sP">PDF</button>${F.stK==="client"?'<button class="btn s" id="sw">واتساب</button>':""}</div></div>
   ${table(s.cols,s.rows.map(r=>{const x=r.slice();if(x[2]&&orders.some(o=>o.id===x[2]))x._id=x[2];if(x[1]&&String(x[1]).startsWith("—")||x[1]==="رصيد أول الفترة"||String(x[1]).startsWith("الإجمالي"))x._cls="sub";return x}))}`;
+  if(F.stK==="marketer"&&can("finW")){const A=ST.adj.filter(x=>x.mk===F.stP).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    h+=`${sep("مكافآت وخصومات "+esc(F.stP))}<button class="btn s" id="adjN">＋ مكافأة / خصم</button>${A.map(x=>`<div class="card row"><span><b class="${n(x.amount)>=0?"ok":"bad"}">${n(x.amount)>=0?"مكافأة":"خصم"} ${fm(Math.abs(n(x.amount)))}</b><br><span class="mu">${dSh(x.date)}${x.note?" · "+esc(x.note):""}</span></span><span class="ac"><button class="ib" data-aje="${esc(x.id)}">✎</button><button class="ib d" data-ajd="${esc(x.id)}">🗑</button></span></div>`).join("")}`}
   $("fin").innerHTML=h;bindSt();bindCards($("fin"));
+  {const b=$("adjN");if(b)b.onclick=()=>adjForm(F.stP)}
+  document.querySelectorAll("[data-aje]").forEach(b=>b.onclick=()=>adjForm(F.stP,b.dataset.aje));
+  document.querySelectorAll("[data-ajd]").forEach(b=>b.onclick=async()=>{const x=ST.adj.find(a=>a.id===b.dataset.ajd);if(x&&await ask(`حذف ${n(x.amount)>=0?"مكافأة":"خصم"} ${fm(Math.abs(n(x.amount)))} لـ ${x.mk}؟`,{danger:1,ok:"حذف"})&&await del("adj",x.id,"حذف مكافأة/خصم "+x.mk))toast("تم الحذف")});
   $("sx").onclick=()=>xlsx([s],`${s.name}-${F.stP}-${today()}.xlsx`);$("sP").onclick=()=>pdf(s,`${s.name}-${F.stP}-${today()}.pdf`);
   const w=$("sw");if(w)w.onclick=()=>{const o=orders.find(x=>norm(x.client)===norm(F.stP));waDlg(o?o.phone:"",`السلام عليكم ${F.stP}\nكشف حسابكم لدى ${lists.gen.company}:\n`+s.secs.map(x=>`الإجمالي المطلوب: ${fc(x.tA,x.cur)}\nالمدفوع: ${fc(x.tB,x.cur)}\nالمتبقي: ${fc(x.close,x.cur)}`).join("\n")+`\nشكرًا لثقتكم.`)}}
+function adjForm(mk,id){const x0=id?ST.adj.find(a=>a.id===id):null,x=x0?clone(x0):{id:"A"+uid(),mk,date:today(),amount:"",note:""},neg=n(x.amount)<0;
+  open(`<div class="row"><b>${id?"تعديل":"إضافة"} مكافأة / خصم — ${esc(mk)}</b><button class="btn s" id="x">إغلاق</button></div>
+  <label for="aj_t">النوع</label><select id="aj_t">${opts([["+","مكافأة (تُضاف لمستحقه وتُخصم من ربح الشركة)"],["-","خصم (يُنقص مستحقه ويُضاف لربح الشركة)"]],neg?"-":"+")}</select>
+  <div class="two"><div><label for="aj_a">المبلغ (ج.م)</label><input id="aj_a" type="number" inputmode="decimal" min="0" value="${x.amount===""?"":Math.abs(n(x.amount))}"></div><div><label for="aj_d">التاريخ</label><input id="aj_d" type="date" value="${esc(x.date)}"></div></div>
+  <label for="aj_n">السبب / ملاحظة</label><input id="aj_n" value="${esc(x.note||"")}" placeholder="مثال: مكافأة شهر نوفمبر">
+  <button class="btn" id="aj_s" style="width:100%;margin-top:12px">✓ حفظ</button>`);
+  $("x").onclick=close;$("aj_s").onclick=async()=>{const a=n($("aj_a").value);if(!(a>0))return toast("أدخل المبلغ",1);x.amount=r2($("aj_t").value==="-"?-a:a);x.date=$("aj_d").value||today();x.note=$("aj_n").value.trim();
+    if(await put("adj",x,(x.amount>=0?"مكافأة ":"خصم ")+fm(Math.abs(x.amount))+" لـ "+mk)){close();toast("تم الحفظ ✓")}}}
 function bindSt(){$("sk").onchange=e=>{F.stK=e.target.value;F.stP="";render()};const p=$("sp");if(p)p.onchange=e=>{F.stP=e.target.value;render()}}
 
 /* expenses */

@@ -40,7 +40,7 @@ const ROLE={admin:{n:"مدير",w:1,del:1,fin:1,finW:1,all:1,set:1,users:1,data:
 const UNK="— غير محدد —";
 
 /* ---------- state ---------- */
-let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
+let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[],adj:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
 const ME={id:null,owner:false,edit:false,mk:""};
 let ready=false,rq=0,CC=new WeakMap();
 const F={from:"",to:"",q:"",view:"table",st:"",rep:"jo",tab:"d",fin:"tr",stK:"client",stP:"",ss:"gen"};
@@ -95,6 +95,10 @@ function agg(list,kf){const m={};list.forEach(o=>{const k=kf(o)||UNK;(m[k]=m[k]|
 /* ---------- expenses & treasury ---------- */
 const expE=x=>conv(x.amount,x.cur,"EGP",n(x.rate)||n(lists.fx.rate));
 const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||""));
+/* مكافآت (+) وخصومات (−) المسوقين بالجنيه: المكافأة تزيد مستحقه وتنقص صافي ربح الشركة، والخصم بالعكس */
+const adjSum=(mk,m)=>ST.adj.filter(x=>(mk===undefined||x.mk===mk)&&(m?(x.date||"").startsWith(m):inRange(x.date||""))).reduce((a,x)=>a+n(x.amount),0);
+/* المبلغ غير المخصص من دفعات المسوق المجمّعة (يغطي مكافأته) */
+const mkCredit=mk=>ST.bulk.filter(b=>b.type==="mk"&&(mk===undefined||b.party===mk)&&inRange(b.date||"")&&n(b.credit)>0).reduce((a,b)=>a+conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),0);
 const acMeta=a=>((lists.meta.sources||{})[a])||{};
 const acCur=a=>acMeta(a).cur?cc(acMeta(a).cur):(/راجحي|ريال|SAR/i.test(a||"")?"SAR":"EGP");
 const svcPctMap=m=>{const o={};String(m||"").split(/[;؛\n]+/).forEach(x=>{const[k,v]=x.split(/[:=]/);if(k&&v!=null&&!isNaN(parseFloat(v)))o[k.trim()]=parseFloat(v)});return o};

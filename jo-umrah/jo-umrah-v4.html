@@ -189,7 +189,7 @@ const ROLE={admin:{n:"مدير",w:1,del:1,fin:1,finW:1,all:1,set:1,users:1,data:
 const UNK="— غير محدد —";
 
 /* ---------- state ---------- */
-let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
+let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[],adj:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
 const ME={id:null,owner:false,edit:false,mk:""};
 let ready=false,rq=0,CC=new WeakMap();
 const F={from:"",to:"",q:"",view:"table",st:"",rep:"jo",tab:"d",fin:"tr",stK:"client",stP:"",ss:"gen"};
@@ -244,6 +244,10 @@ function agg(list,kf){const m={};list.forEach(o=>{const k=kf(o)||UNK;(m[k]=m[k]|
 /* ---------- expenses & treasury ---------- */
 const expE=x=>conv(x.amount,x.cur,"EGP",n(x.rate)||n(lists.fx.rate));
 const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||""));
+/* مكافآت (+) وخصومات (−) المسوقين بالجنيه: المكافأة تزيد مستحقه وتنقص صافي ربح الشركة، والخصم بالعكس */
+const adjSum=(mk,m)=>ST.adj.filter(x=>(mk===undefined||x.mk===mk)&&(m?(x.date||"").startsWith(m):inRange(x.date||""))).reduce((a,x)=>a+n(x.amount),0);
+/* المبلغ غير المخصص من دفعات المسوق المجمّعة (يغطي مكافأته) */
+const mkCredit=mk=>ST.bulk.filter(b=>b.type==="mk"&&(mk===undefined||b.party===mk)&&inRange(b.date||"")&&n(b.credit)>0).reduce((a,b)=>a+conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),0);
 const acMeta=a=>((lists.meta.sources||{})[a])||{};
 const acCur=a=>acMeta(a).cur?cc(acMeta(a).cur):(/راجحي|ريال|SAR/i.test(a||"")?"SAR":"EGP");
 const svcPctMap=m=>{const o={};String(m||"").split(/[;؛\n]+/).forEach(x=>{const[k,v]=x.split(/[:=]/);if(k&&v!=null&&!isNaN(parseFloat(v)))o[k.trim()]=parseFloat(v)});return o};
@@ -417,10 +421,10 @@ function vDash(){const L=filt(),T=S(L),fx=n(lists.fx.rate),own=can("own"),al=ale
   let h=`<div class="strip"><div class="card row" id="fxc"><span>💱 1 ريال = <b>${nf4(fx)}</b> جنيه <span class="mu">(${dSh(lists.fx.date)})</span></span>${tag(fxAge()>7?"يحتاج تحديث":"محدّث",fxAge()>7?"bad":"ok")}</div>
    <div class="card row"><span>🔔 تنبيهات: <b>${al.length}</b> ${al.filter(a=>a.sev==="e").length?`· <b class="bad">${al.filter(a=>a.sev==="e").length} عاجلة</b>`:""}</span><span class="mu">${rangeTxt()}</span></div></div>`;
   if(own){const m=lists.meta.marketers[ME.mk]||{},cm=today().slice(0,7),ms=S(VO().filter(o=>LIVE(o)&&(o.date||"").startsWith(cm))).sale;
-    h+=`<div class="kg">${kpi("مبيعاتي",fm(T.sale),1)}${kpi("عمولتي",fm(T.mk),2)}${kpi("المصروف لي",fm(T.jm))}${kpi("المتبقي لي",fm(T.mkDue),0,T.mkDue>0.5?"warn":"")}${kpi("طلباتي",T.n,0,"",T.pax+" معتمر")}${kpi("مديونيات عملائي",fm(T.debt),0,T.debt>0.5?"bad":"")}</div>
+    h+=`<div class="kg">${kpi("مبيعاتي",fm(T.sale),1)}${kpi("عمولتي",fm(T.mk),2)}${(()=>{const aj=adjSum(ME.mk),cr=mkCredit(ME.mk),rem=T.mkDue+aj-cr;return(Math.abs(aj)>0.004?kpi(aj>=0?"مكافآتي":"خصومات عليّ",fm(Math.abs(aj)),0,aj>=0?"ok":"bad"):"")+kpi("المصروف لي",fm(T.jm+cr))+kpi("المتبقي لي",fm(rem),0,rem>0.5?"warn":"")})()}${kpi("طلباتي",T.n,0,"",T.pax+" معتمر")}${kpi("مديونيات عملائي",fm(T.debt),0,T.debt>0.5?"bad":"")}</div>
     ${n(m.target)?`${sep("هدف هذا الشهر")}<div class="card"><div class="row"><span>${fm(ms)} من ${fm(m.target)}</span><b>${pct(ms,n(m.target))}</b></div>${prog(ms,n(m.target))}</div>`:""}`}
-  else{const acc=can("fin")?coAccounts().reduce((a,x)=>a+x.balE,0):null,pl=can("fin")?partnerLedger().rows.reduce((a,r)=>a+r.balE,0):0,net=T.jo+T.fxd+sf()-ex;
-    h+=`<div class="kg">${kpi("إجمالي المبيعات",fm(T.sale),1,"",`≈ ${nf(T.sale/fx)} ر.س`)}${kpi("ربح جو عمرة",fm(T.jo),2)}${kpi("صافي الربح",fm(net),0,net<0?"bad":"ok","بعد المصروفات وفروق العملة")}${kpi("ربح المسوقين",fm(T.mk))}${kpi("الطلبات",T.n,0,"",`${T.pax} معتمر · ${T.cx} ملغي · ${T.q} عرض سعر`)}${kpi("مديونيات العملاء",fm(T.debt),0,T.debt>0.5?"bad":"")}${kpi("مستحق للموردين",fm(T.supDue),0,T.supDue>0.5?"bad":"")}${acc!==null?kpi("رصيد خزينة الشركة",fm(acc),0,"","حسابات الشركة بالجنيه"):""}${acc!==null&&Math.abs(pl)>0.5?kpi(pl>0?"عهدة لدى الشريك":"مستحق للشريك",fm(Math.abs(pl)),0,"warn","لم تُسوَّ بعد"):""}</div>`}
+  else{const acc=can("fin")?coAccounts().reduce((a,x)=>a+x.balE,0):null,pl=can("fin")?partnerLedger().rows.reduce((a,r)=>a+r.balE,0):0,net=T.jo+T.fxd+sf()-ex-adjSum();
+    h+=`<div class="kg">${kpi("إجمالي المبيعات",fm(T.sale),1,"",`≈ ${nf(T.sale/fx)} ر.س`)}${kpi("ربح جو عمرة",fm(T.jo),2)}${kpi("صافي الربح",fm(net),0,net<0?"bad":"ok","بعد المصروفات وفروق العملة ومكافآت المسوقين")}${kpi("ربح المسوقين",fm(T.mk))}${kpi("الطلبات",T.n,0,"",`${T.pax} معتمر · ${T.cx} ملغي · ${T.q} عرض سعر`)}${kpi("مديونيات العملاء",fm(T.debt),0,T.debt>0.5?"bad":"")}${kpi("مستحق للموردين",fm(T.supDue),0,T.supDue>0.5?"bad":"")}${acc!==null?kpi("رصيد خزينة الشركة",fm(acc),0,"","حسابات الشركة بالجنيه"):""}${acc!==null&&Math.abs(pl)>0.5?kpi(pl>0?"عهدة لدى الشريك":"مستحق للشريك",fm(Math.abs(pl)),0,"warn","لم تُسوَّ بعد"):""}</div>`}
   if(!own&&can("fin"))h+=dashFull(L,T);
   h+=`${sep("تنبيهات تحتاج متابعة")}${al.slice(0,F.allA?99:6).map(alertRow).join("")||'<div class="card ok">✅ لا توجد تنبيهات.</div>'}${al.length>6&&!F.allA?`<button class="btn s" id="allA" style="width:100%">عرض كل التنبيهات (${al.length})</button>`:""}
   ${sep("رحلات خلال 30 يومًا")}${up.slice(0,8).map(o=>{const c=C(o),d=daysTo(trv(o));return`<div class="card row" data-id="${esc(o.id)}"><span><b>${esc(o.client)}</b> ${tag(paxOf(o)+" معتمر")}<br><span class="mu">${esc(o.id)} · ${esc(o.service)} · ${dSh(trv(o))}</span></span><span style="text-align:left">${tag(d===0?"اليوم":"بعد "+d+" يوم",d<=7?"bad":"")}<br><b class="${cls(c.debt)}" style="font-size:13px">${c.debt>0.5?"عليه "+fm(c.debt):"مسدد"}</b></span></div>`}).join("")||'<div class="card mu">لا توجد رحلات قريبة.</div>'}
@@ -571,6 +575,7 @@ function stmtRows(k,p){const R=[];
     ST.bulk.filter(b=>b.type==="sup"&&b.party===p&&n(b.credit)>0).forEach(b=>R.push({d:b.date,desc:"دفعة على الحساب غير مخصصة",ref:b.id,a:0,b:n(b.credit),cur:cc(b.cur)}))}
   if(k==="marketer"){orders.filter(o=>LIVE(o)&&o.marketer===p).forEach(o=>{const c=C(o);if(c.mk)R.push({d:o.date,desc:"عمولة — "+o.service+" · "+(o.client||""),ref:o.id,a:c.mk,b:0,cur:"EGP"});
     (o.payments||[]).forEach(q=>{if(q.type==="jo_mk")R.push({d:q.date,desc:PT.jo_mk+(q.bulk?" (دفعة مجمّعة)":""),ref:o.id,a:0,b:conv(q.amount,q.cur,"EGP",n(q.rate)||c.r),cur:"EGP"})})});
+    ST.adj.filter(x=>x.mk===p).forEach(x=>R.push({d:x.date,desc:(n(x.amount)>=0?"مكافأة":"خصم")+(x.note?" — "+x.note:""),ref:x.id,a:n(x.amount),b:0,cur:"EGP"}));
     ST.bulk.filter(b=>b.type==="mk"&&b.party===p&&n(b.credit)>0).forEach(b=>R.push({d:b.date,desc:"دفعة على الحساب غير مخصصة",ref:b.id,a:0,b:conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),cur:"EGP"}))}
   if(k==="acct"){const cur=acCur(p);moves().filter(x=>x.a===p).forEach(x=>R.push({d:x.d,desc:x.desc,ref:x.ref,a:x.v>0?x.v:0,b:x.v<0?-x.v:0,cur}))}
   return R.sort((x,y)=>(x.d||"").localeCompare(y.d||""))}
@@ -587,9 +592,22 @@ function fStmt(){const ks=can("all")?["client","supplier","marketer","acct"]:["m
   h+=`<div class="kg">${s.secs.map(x=>kpi(SK[F.stK].bal+" — "+CUR[x.cur],fc(x.close,x.cur),1,x.close>0.5&&F.stK!=="acct"?"":"",`أول الفترة ${nf(x.open)} · ${SK[F.stK].a} ${nf(x.tA)} · ${SK[F.stK].b} ${nf(x.tB)}`)).join("")}</div>
   <div class="row" style="margin:10px 0"><b>${esc(s.title)}</b><div class="row"><button class="btn g" id="sx">Excel</button><button class="btn" id="sP">PDF</button>${F.stK==="client"?'<button class="btn s" id="sw">واتساب</button>':""}</div></div>
   ${table(s.cols,s.rows.map(r=>{const x=r.slice();if(x[2]&&orders.some(o=>o.id===x[2]))x._id=x[2];if(x[1]&&String(x[1]).startsWith("—")||x[1]==="رصيد أول الفترة"||String(x[1]).startsWith("الإجمالي"))x._cls="sub";return x}))}`;
+  if(F.stK==="marketer"&&can("finW")){const A=ST.adj.filter(x=>x.mk===F.stP).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    h+=`${sep("مكافآت وخصومات "+esc(F.stP))}<button class="btn s" id="adjN">＋ مكافأة / خصم</button>${A.map(x=>`<div class="card row"><span><b class="${n(x.amount)>=0?"ok":"bad"}">${n(x.amount)>=0?"مكافأة":"خصم"} ${fm(Math.abs(n(x.amount)))}</b><br><span class="mu">${dSh(x.date)}${x.note?" · "+esc(x.note):""}</span></span><span class="ac"><button class="ib" data-aje="${esc(x.id)}">✎</button><button class="ib d" data-ajd="${esc(x.id)}">🗑</button></span></div>`).join("")}`}
   $("fin").innerHTML=h;bindSt();bindCards($("fin"));
+  {const b=$("adjN");if(b)b.onclick=()=>adjForm(F.stP)}
+  document.querySelectorAll("[data-aje]").forEach(b=>b.onclick=()=>adjForm(F.stP,b.dataset.aje));
+  document.querySelectorAll("[data-ajd]").forEach(b=>b.onclick=async()=>{const x=ST.adj.find(a=>a.id===b.dataset.ajd);if(x&&await ask(`حذف ${n(x.amount)>=0?"مكافأة":"خصم"} ${fm(Math.abs(n(x.amount)))} لـ ${x.mk}؟`,{danger:1,ok:"حذف"})&&await del("adj",x.id,"حذف مكافأة/خصم "+x.mk))toast("تم الحذف")});
   $("sx").onclick=()=>xlsx([s],`${s.name}-${F.stP}-${today()}.xlsx`);$("sP").onclick=()=>pdf(s,`${s.name}-${F.stP}-${today()}.pdf`);
   const w=$("sw");if(w)w.onclick=()=>{const o=orders.find(x=>norm(x.client)===norm(F.stP));waDlg(o?o.phone:"",`السلام عليكم ${F.stP}\nكشف حسابكم لدى ${lists.gen.company}:\n`+s.secs.map(x=>`الإجمالي المطلوب: ${fc(x.tA,x.cur)}\nالمدفوع: ${fc(x.tB,x.cur)}\nالمتبقي: ${fc(x.close,x.cur)}`).join("\n")+`\nشكرًا لثقتكم.`)}}
+function adjForm(mk,id){const x0=id?ST.adj.find(a=>a.id===id):null,x=x0?clone(x0):{id:"A"+uid(),mk,date:today(),amount:"",note:""},neg=n(x.amount)<0;
+  open(`<div class="row"><b>${id?"تعديل":"إضافة"} مكافأة / خصم — ${esc(mk)}</b><button class="btn s" id="x">إغلاق</button></div>
+  <label for="aj_t">النوع</label><select id="aj_t">${opts([["+","مكافأة (تُضاف لمستحقه وتُخصم من ربح الشركة)"],["-","خصم (يُنقص مستحقه ويُضاف لربح الشركة)"]],neg?"-":"+")}</select>
+  <div class="two"><div><label for="aj_a">المبلغ (ج.م)</label><input id="aj_a" type="number" inputmode="decimal" min="0" value="${x.amount===""?"":Math.abs(n(x.amount))}"></div><div><label for="aj_d">التاريخ</label><input id="aj_d" type="date" value="${esc(x.date)}"></div></div>
+  <label for="aj_n">السبب / ملاحظة</label><input id="aj_n" value="${esc(x.note||"")}" placeholder="مثال: مكافأة شهر نوفمبر">
+  <button class="btn" id="aj_s" style="width:100%;margin-top:12px">✓ حفظ</button>`);
+  $("x").onclick=close;$("aj_s").onclick=async()=>{const a=n($("aj_a").value);if(!(a>0))return toast("أدخل المبلغ",1);x.amount=r2($("aj_t").value==="-"?-a:a);x.date=$("aj_d").value||today();x.note=$("aj_n").value.trim();
+    if(await put("adj",x,(x.amount>=0?"مكافأة ":"خصم ")+fm(Math.abs(x.amount))+" لـ "+mk)){close();toast("تم الحفظ ✓")}}}
 function bindSt(){$("sk").onchange=e=>{F.stK=e.target.value;F.stP="";render()};const p=$("sp");if(p)p.onchange=e=>{F.stP=e.target.value;render()}}
 
 /* expenses */
@@ -682,17 +700,17 @@ function monthsSpan(L){if(F.from&&F.to){const a=F.from.slice(0,7),b=F.to.slice(0
 function report(k,list){const T=S(list),EX=EXPF(),ex=EX.reduce((a,x)=>a+expE(x),0);
   if(k==="jo"){const g=agg(list,o=>(o.date||"").slice(0,7)),exm={};EX.forEach(x=>{const m=(x.date||"").slice(0,7);exm[m]=(exm[m]||0)+expE(x)});
     const ms=[...new Set([...g.map(x=>x.k),...Object.keys(exm),...sfMonths()])].sort(),gm=Object.fromEntries(g.map(x=>[x.k,x])),Z=S([]);
-    const rows=ms.map(m=>{const x=gm[m]||Z,e=exm[m]||0,f=x.fxd+sf(m);return[mAr(m),x.n,x.sale,x.cost,x.profit,x.jo,x.mk,f,e,x.jo+f-e]});
+    const AJ=adjSum(),rows=ms.map(m=>{const x=gm[m]||Z,e=exm[m]||0,f=x.fxd+sf(m),a=adjSum(undefined,m);return[mAr(m),x.n,x.sale,x.cost,x.profit,x.jo,x.mk,a,f,e,x.jo+f-e-a]});
     return{name:"تقرير جو عمرة",title:"تقرير أداء جو عمرة",
-    kpis:[K("إجمالي المبيعات",T.sale),K("إجمالي التكلفة",T.cost),K("الربح الكلي",T.profit),K("هامش الربح",pct(T.profit,T.sale)),K("ربح جو عمرة",T.jo),K("فروق العملة (تشمل تسوية الشريك)",T.fxd+sf(),T.fxd+sf()<0?"bad":"ok"),K("المصروفات",ex,"bad"),K("صافي الربح",T.jo+T.fxd+sf()-ex,T.jo+T.fxd+sf()-ex<0?"bad":"ok"),K("ربح المسوقين",T.mk),K("مديونيات العملاء",T.debt,"bad"),K("مستحق للموردين",T.supDue,"bad"),K("المعتمرون",T.pax,"",1)],
-    chart:{t:"صافي الربح شهريًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[9]}))},
-    cols:["الشهر","الطلبات","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","ربح المسوقين","فروق العملة","المصروفات","صافي الربح"],rows,
-    total:["الإجمالي",T.n,T.sale,T.cost,T.profit,T.jo,T.mk,T.fxd+sf(),ex,T.jo+T.fxd+sf()-ex]}}
+    kpis:[K("إجمالي المبيعات",T.sale),K("إجمالي التكلفة",T.cost),K("الربح الكلي",T.profit),K("هامش الربح",pct(T.profit,T.sale)),K("ربح جو عمرة",T.jo),K("فروق العملة (تشمل تسوية الشريك)",T.fxd+sf(),T.fxd+sf()<0?"bad":"ok"),K("المصروفات",ex,"bad"),K("مكافآت المسوقين (صافي)",AJ,AJ>0?"bad":"ok"),K("صافي الربح",T.jo+T.fxd+sf()-ex-AJ,T.jo+T.fxd+sf()-ex-AJ<0?"bad":"ok"),K("ربح المسوقين",T.mk),K("مديونيات العملاء",T.debt,"bad"),K("مستحق للموردين",T.supDue,"bad"),K("المعتمرون",T.pax,"",1)],
+    chart:{t:"صافي الربح شهريًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[10]}))},
+    cols:["الشهر","الطلبات","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","ربح المسوقين","مكافآت المسوقين","فروق العملة","المصروفات","صافي الربح"],rows,
+    total:["الإجمالي",T.n,T.sale,T.cost,T.profit,T.jo,T.mk,AJ,T.fxd+sf(),ex,T.jo+T.fxd+sf()-ex-AJ]}}
   if(k==="mk"){const g=agg(list,o=>o.marketer),sp=monthsSpan(list),rk=g.filter(x=>x.k!==UNK).sort((a,b)=>b.sale-a.sale);
-    const rows=g.map(x=>{const tg=n((lists.meta.marketers[x.k]||{}).target)*sp;return[x.k,x.n,x.sale,x.profit,x.mk,x.jm,x.mkDue,tg||"",tg?pct(x.sale,tg):"—"]});
-    return{name:"تقرير المسوقين",title:"المسوقون: العمولات والأهداف",kpis:[K("إجمالي العمولات",T.mk),K("المصروف للمسوقين",T.jm),K("المتبقي للمسوقين",T.mkDue,"bad"),K("الأعلى مبيعًا",rk[0]?rk[0].k:"—","",1),K("أشهر الفترة",sp,"",1)],
+    const AJ=adjSum(),CR=mkCredit(),rows=g.map(x=>{const tg=n((lists.meta.marketers[x.k]||{}).target)*sp,a=adjSum(x.k),c=mkCredit(x.k);return[x.k,x.n,x.sale,x.profit,x.mk,a,x.jm+c,x.mkDue+a-c,tg||"",tg?pct(x.sale,tg):"—"]});
+    return{name:"تقرير المسوقين",title:"المسوقون: العمولات والأهداف",kpis:[K("إجمالي العمولات",T.mk),K("مكافآت / خصومات",AJ),K("المصروف للمسوقين",T.jm+CR),K("المتبقي للمسوقين",T.mkDue+AJ-CR,"bad"),K("الأعلى مبيعًا",rk[0]?rk[0].k:"—","",1),K("أشهر الفترة",sp,"",1)],
     chart:{t:"لوحة الصدارة: المبيعات (ج.م)",items:rk.map((x,i)=>({l:(i<3?["🥇","🥈","🥉"][i]+" ":"")+x.k,v:x.sale}))},
-    cols:["المسوق","الطلبات","المبيعات","الربح الكلي","العمولة","المصروف","المتبقي","الهدف","التحقيق"],rows,total:["الإجمالي",T.n,T.sale,T.profit,T.mk,T.jm,T.mkDue,"",""]}}
+    cols:["المسوق","الطلبات","المبيعات","الربح الكلي","العمولة","مكافأة / خصم","المصروف","المتبقي","الهدف","التحقيق"],rows,total:["الإجمالي",T.n,T.sale,T.profit,T.mk,AJ,T.jm+CR,T.mkDue+AJ-CR,"",""]}}
   if(k==="sup"){const g=agg(list,o=>o.supplier);const cr=p=>ST.bulk.filter(b=>b.type==="sup"&&b.party===p).reduce((a,b)=>a+conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),0);
     return{name:"تقرير الموردين",title:"الموردون والمستحقات",kpis:[K("إجمالي التكلفة",T.cost),K("مدفوع من العملاء للموردين",T.cs),K("مدفوع من جو عمرة",T.js),K("المستحق للموردين",T.supDue,"bad"),K("أرصدة على الحساب",g.reduce((a,x)=>a+cr(x.k),0))],
     chart:{t:"المستحق لكل مورد (ج.م)",items:g.map(x=>({l:x.k,v:x.supDue}))},
@@ -703,7 +721,7 @@ function report(k,list){const T=S(list),EX=EXPF(),ex=EX.reduce((a,x)=>a+expE(x),
     cols:["الخدمة","الطلبات","المعتمرون","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","هامش الربح","نسبة من المبيعات"],rows:g.map(x=>[x.k,x.n,x.pax,x.sale,x.cost,x.profit,x.jo,pct(x.profit,x.sale),pct(x.sale,T.sale)]),total:["الإجمالي",T.n,T.pax,T.sale,T.cost,T.profit,T.jo,pct(T.profit,T.sale),"100%"]}}
   if(k==="cmp"){const all=VO().filter(LIVE),end=(F.to||today()).slice(0,7),ms=[];for(let i=11;i>=0;i--)ms.push(addM(end,-i));
     const st=m=>S(all.filter(o=>(o.date||"").startsWith(m))),exm=m=>ST.expenses.filter(x=>(x.date||"").startsWith(m)).reduce((a,x)=>a+expE(x),0),ch=(a,b)=>b?((a-b)/Math.abs(b)*100).toFixed(1)+"%":"—";
-    const rows=ms.map(m=>{const x=st(m),p=st(addM(m,-1)),y=st(addM(m,-12)),e=exm(m);return[mAr(m),x.n,x.sale,ch(x.sale,p.sale),y.sale,ch(x.sale,y.sale),x.jo,x.jo+x.fxd+sf(m)-e]});
+    const rows=ms.map(m=>{const x=st(m),p=st(addM(m,-1)),y=st(addM(m,-12)),e=exm(m);return[mAr(m),x.n,x.sale,ch(x.sale,p.sale),y.sale,ch(x.sale,y.sale),x.jo,x.jo+x.fxd+sf(m)-e-adjSum(undefined,m)]});
     const cur=st(end),prev=st(addM(end,-1)),ly=st(addM(end,-12));
     return{name:"المقارنات",title:"مقارنة الأشهر والمواسم",sub:"آخر 12 شهرًا حتى "+mAr(end),kpis:[K("مبيعات "+mAr(end),cur.sale),K("مقابل الشهر السابق",ch(cur.sale,prev.sale),cur.sale>=prev.sale?"ok":"bad",1),K("مقابل نفس الشهر العام الماضي",ch(cur.sale,ly.sale),cur.sale>=ly.sale?"ok":"bad",1)],
     chart:{t:"المبيعات آخر 12 شهرًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[2]}))},cols:["الشهر","الطلبات","المبيعات","تغير عن الشهر السابق","نفس الشهر العام الماضي","تغير سنوي","ربح جو عمرة","صافي الربح"],rows}}
@@ -788,6 +806,7 @@ async function rename(k,a,b){const f=SC[k].fld;
   /* الدفعات المجمّعة: الجهة أو الحساب */
   const bt={suppliers:"sup",marketers:"mk"}[k];
   for(const b0 of ST.bulk){const x=clone(b0);let ch=false;if(bt&&x.type===bt&&x.party===a){x.party=b;ch=true}if(k==="sources"&&x.source===a){x.source=b;ch=true}if(ch)await put("bulk",x)}
+  if(k==="marketers")for(const a0 of ST.adj)if(a0.mk===a){const x=clone(a0);x.mk=b;await put("adj",x)}
   /* كشوف البنك المستوردة على هذا الحساب */
   if(k==="sources")for(const d0 of ST.bank)if(d0.acct===a){const x=clone(d0);x.acct=b;await put("bank",x)}
   /* الأفواج والباقات (تُحفظ مع الإعدادات بعد الإعادة) */
@@ -880,10 +899,10 @@ function sData(){const pc=orders.reduce((a,o)=>a+(o.payments||[]).length,0),cl=n
   <div class="card"><div class="row"><span><b>تنزيل نسخة احتياطية</b><br><span class="mu">ملف JSON بكل البيانات والإعدادات</span></span><button class="btn g" id="d_ex">تنزيل</button></div></div>
   <div class="card"><b>استرجاع نسخة</b><div class="mu">يدمج البيانات (السجل بنفس الرقم يُستبدل)</div><input type="file" id="d_im" accept=".json,application/json" style="margin-top:8px"></div>
   ${sep("منطقة الخطر")}<div class="card row"><span><b class="bad">نقل كل الطلبات إلى السلة</b><br><span class="mu">يمكن الاسترجاع من السلة</span></span><button class="btn s bad" id="d_del">نقل الكل</button></div>`;
-  $("d_ex").onclick=()=>{lists.gen.lastBackup=today();saveLists();dl(`نسخة-احتياطية-${today()}.json`,new Blob([JSON.stringify({v:5,orders,lists,expenses:ST.expenses,transfers:ST.transfers,bulk:ST.bulk,trash:ST.trash,bank:ST.bank,bankrules:BR},null,1)],{type:"application/json"}))};
+  $("d_ex").onclick=()=>{lists.gen.lastBackup=today();saveLists();dl(`نسخة-احتياطية-${today()}.json`,new Blob([JSON.stringify({v:5,orders,lists,expenses:ST.expenses,transfers:ST.transfers,bulk:ST.bulk,trash:ST.trash,bank:ST.bank,adj:ST.adj,bankrules:BR},null,1)],{type:"application/json"}))};
   $("d_im").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.orders))throw 0;
     if(!await ask(`استيراد ${d.orders.length} طلب${d.expenses?` و${d.expenses.length} مصروف`:""}${d.bank?` و${d.bank.length} شهر من كشوف البنك`:""}؟`,{ok:"استيراد"}))return;
-    for(const o of d.orders)if(o&&o.id)await save(o);for(const k of["expenses","transfers","bulk","trash","bank"])for(const x of(d[k]||[]))if(x&&x.id)await put(k,x);
+    for(const o of d.orders)if(o&&o.id)await save(o);for(const k of["expenses","transfers","bulk","trash","bank","adj"])for(const x of(d[k]||[]))if(x&&x.id)await put(k,x);
     if(d.bankrules&&Array.isArray(d.bankrules.rules)){BR={rules:d.bankrules.rules.slice(-200)};try{if(db)await db.doc("settings/bankrules").set(clone(BR))}catch(x){toast("تعذر استرجاع قواعد مطابقة البنك",1)}}
     if(d.lists){lists=mergeLists(d.lists);await saveLists()}logW("استيراد نسخة احتياطية");toast("تم الاسترجاع ✓")}catch(x){toast("ملف غير صالح",1)}};r.readAsText(f)};
   $("d_del").onclick=async()=>{if(await askText("للتأكيد اكتب كلمة: حذف")!=="حذف")return toast("لم يتم النقل");for(const o of orders.slice()){await put("trash",{...clone(o),deletedAt:new Date().toISOString(),deletedBy:ME.id||""});await del("orders",o.id)}logW("نقل كل الطلبات إلى السلة");toast("نُقلت كل الطلبات إلى السلة")}}
@@ -1351,11 +1370,11 @@ function dashFull(L,T){
   const sv=nm=>svc.find(x=>x.k===nm)||{n:0,pax:0,sale:0,profit:0,jo:0,mk:0};
   const um=sv("برنامج عمرة"),vi=sv("إصدار تأشيرة"),other=svc.filter(x=>x.k!=="برنامج عمرة"&&x.k!=="إصدار تأشيرة");
   const cliPaid=live.reduce((a,o)=>a+C(o).cliPaid,0),platPaid=live.reduce((a,o)=>a+n((o.plat||{}).paid),0),hasPlat=live.some(o=>o.plat),
-    toSup=T.cs+T.js-T.sjo-T.scl,toMk=T.jm;
+    toSup=T.cs+T.js-T.sjo-T.scl,aj=adjSum(),cr=mkCredit(),toMk=T.jm+cr,mkRem=T.mkDue+aj-cr;
   const first=act.map(o=>o.date||"").filter(Boolean).sort()[0]||"",P=(l,v,t,s)=>kpi(l,v,0,t,s);
   const stats=`<div class="kg">${kpi("برامج العمرة المحجوزة",um.n,1,"",um.pax+" معتمر · مبيعات "+fm(um.sale))}${kpi("تأشيرات العمرة المطلوبة",vi.n,1,"",vi.pax+" شخص · مبيعات "+fm(vi.sale))}${other.map(x=>P(x.k,x.n,"",x.pax+" · "+fm(x.sale))).join("")}${P("إجمالي الطلبات",T.n,"",T.pax+" معتمر · "+T.cx+" ملغي")}</div>`;
-  const money=`<div class="kg">${P("إجمالي المبيعات",fm(T.sale))}${P("إجمالي التكلفة",fm(T.cost))}${kpi("إجمالي العمولات (الربح الكلي)",fm(T.profit),2)}${P("عمولات جو عمرة",fm(T.jo),"ok")}${P("عمولات المسوقين",fm(T.mk))}
-   ${P("المحصّل من العملاء",fm(cliPaid),"",hasPlat?"حسب المنصة: "+fm(platPaid):"")}${P("المتبقي على العملاء",fm(T.debt),T.debt>0.5?"bad":"ok")}${P("المدفوع للموردين",fm(toSup))}${P("المتبقي للموردين",fm(T.supDue),T.supDue>0.5?"bad":"ok")}${P("المدفوع للمسوقين",fm(toMk))}${P("المتبقي للمسوقين",fm(T.mkDue),T.mkDue>0.5?"warn":"ok")}</div>`;
+  const money=`<div class="kg">${P("إجمالي المبيعات",fm(T.sale))}${P("إجمالي التكلفة",fm(T.cost))}${kpi("إجمالي العمولات (الربح الكلي)",fm(T.profit),2)}${P("عمولات جو عمرة",fm(T.jo),"ok")}${P("عمولات المسوقين",fm(T.mk))}${Math.abs(aj)>0.004?P("مكافآت المسوقين (صافي)",fm(aj),aj>0?"warn":"ok","تُخصم من صافي ربح الشركة"):""}
+   ${P("المحصّل من العملاء",fm(cliPaid),"",hasPlat?"حسب المنصة: "+fm(platPaid):"")}${P("المتبقي على العملاء",fm(T.debt),T.debt>0.5?"bad":"ok")}${P("المدفوع للموردين",fm(toSup))}${P("المتبقي للموردين",fm(T.supDue),T.supDue>0.5?"bad":"ok")}${P("المدفوع للمسوقين",fm(toMk))}${P("المتبقي للمسوقين",fm(mkRem),mkRem>0.5?"warn":"ok")}</div>`;
   const pc=(a,b)=>b>0?Math.round(a/b*100)+"%":"—";
   const tS=table(["الخدمة","الطلبات","المعتمرون","المبيعات","التكلفة","الربح الكلي","جو عمرة","المسوقون","نسبة من الأرباح"],svc.map(x=>[x.k,x.n,x.pax,x.sale,x.cost,x.profit,x.jo,x.mk,pc(x.profit,T.profit)]),["الإجمالي",T.n,T.pax,T.sale,T.cost,T.profit,T.jo,T.mk,""]);
   const ord=act.slice().sort((a,b)=>C(b).profit-C(a).profit),mxP=Math.max(1,...ord.map(o=>Math.abs(C(o).profit)));
@@ -1363,7 +1382,8 @@ function dashFull(L,T){
     return`<tr data-id="${esc(o.id)}"><td>${esc(o.id)}</td><td>${esc(o.client)}</td><td>${esc(o.service)}</td><td class="num">${nf(c.saleE)}</td><td class="num">${nf(c.profit)}</td><td class="num">${nf(c.jo)}</td><td class="num">${nf(c.mk)}</td><td style="min-width:120px"><div class="pgb" style="margin:0;width:${w}%;min-width:6px"><i style="width:100%;background:linear-gradient(90deg,var(--pr2) ${j}%,var(--gold) ${j}%)"></i></div></td></tr>`}).join("")}</tbody></table></div><div class="mu" style="margin-top:4px">الشريط: <b style="color:var(--pr2)">أخضر = حصة جو عمرة</b> · <b style="color:#b8893f">ذهبي = حصة المسوق</b>. اضغط الصف لفتح الطلب.</div>`;
   const sup=by(o=>o.supplier?supFull(o.supplier):"— بلا مورد").sort((a,b)=>b.supDue-a.supDue),mk=by(o=>o.marketer||"— بلا مسوق").sort((a,b)=>b.mk-a.mk);
   const tSup=table(["المورد","الطلبات","التكلفة","المدفوع","المتبقي"],sup.map(x=>[x.k,x.n,x.cost,x.cs+x.js-x.sjo-x.scl,x.supDue]),["الإجمالي",T.n,T.cost,toSup,T.supDue]);
-  const tMk=table(["المسوق","الطلبات","المبيعات","عمولته","المصروف له","المتبقي له"],mk.map(x=>[x.k,x.n,x.sale,x.mk,x.jm,x.mkDue]),["الإجمالي",T.n,T.sale,T.mk,toMk,T.mkDue]);
+  const mkX=[...mk,...[...new Set(ST.adj.filter(a=>inRange(a.date||"")).map(a=>a.mk))].filter(k=>k&&!mk.some(x=>x.k===k)).map(k=>({k,n:0,sale:0,mk:0,jm:0,mkDue:0}))];
+  const tMk=table(["المسوق","الطلبات","المبيعات","عمولته","مكافأة / خصم","المصروف له","المتبقي له"],mkX.map(x=>{const a=adjSum(x.k),c=mkCredit(x.k);return[x.k,x.n,x.sale,x.mk,a,x.jm+c,x.mkDue+a-c]}),["الإجمالي",T.n,T.sale,T.mk,aj,toMk,mkRem]);
   /* data-readiness checks: what is still missing for an exact picture */
   const chk=[],noPay=act.filter(o=>!(o.payments||[]).length),noSup=act.filter(o=>!o.supplier||!n(o.cost)),stale=fxAge()>7;
   if(noPay.length)chk.push(["bad",`${noPay.length} من ${act.length} طلبات بلا أي دفعة مسجّلة (مبيعاتها ${fm(noPay.reduce((a,o)=>a+C(o).saleE,0))}). لذلك «المحصّل» و«المدفوع للموردين» أقل من الواقع و«المتبقي» أكبر منه حتى تُربط التحويلات البنكية بالطلبات.`]);
@@ -1400,7 +1420,7 @@ async function init(){render();const tm=setTimeout(()=>{if(!ready){ready=true;re
   setSt("ok");
   const subErr=()=>{setSt("err");if(!subErr.t){subErr.t=1;toast("انقطع التحديث المباشر من قاعدة البيانات — أعد تحميل الصفحة قبل أي تعديل",1)}};
   const sub=(col,f)=>db.collection(col).onSnapshot(s=>{f(s.docs.map(d=>clone(d.data())).filter(x=>x&&x.id));CC=new WeakMap();render()},subErr);
-  sub("orders",a=>{orders=a;ready=true;clearTimeout(tm)});["expenses","transfers","bulk","trash","bank"].forEach(k=>sub(k,a=>{ST[k]=a}));
+  sub("orders",a=>{orders=a;ready=true;clearTimeout(tm)});["expenses","transfers","bulk","trash","bank","adj"].forEach(k=>sub(k,a=>{ST[k]=a}));
   db.doc("settings/bankrules").onSnapshot(s=>{BR=s.exists?clone(s.data()||{rules:[]}):{rules:[]};if(!BR.rules)BR.rules=[]},()=>{});
   db.doc("settings/lists").onSnapshot(s=>{if(s.exists)lists=mergeLists(clone(s.data()));render()},()=>{});
   db.doc("settings/roles").onSnapshot(s=>{ROLES=s.exists?clone(s.data()||{u:{}}):{u:{}};render()},()=>{});

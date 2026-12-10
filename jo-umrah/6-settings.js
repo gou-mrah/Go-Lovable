@@ -38,6 +38,7 @@ async function rename(k,a,b){const f=SC[k].fld;
   /* الدفعات المجمّعة: الجهة أو الحساب */
   const bt={suppliers:"sup",marketers:"mk"}[k];
   for(const b0 of ST.bulk){const x=clone(b0);let ch=false;if(bt&&x.type===bt&&x.party===a){x.party=b;ch=true}if(k==="sources"&&x.source===a){x.source=b;ch=true}if(ch)await put("bulk",x)}
+  if(k==="marketers")for(const a0 of ST.adj)if(a0.mk===a){const x=clone(a0);x.mk=b;await put("adj",x)}
   /* كشوف البنك المستوردة على هذا الحساب */
   if(k==="sources")for(const d0 of ST.bank)if(d0.acct===a){const x=clone(d0);x.acct=b;await put("bank",x)}
   /* الأفواج والباقات (تُحفظ مع الإعدادات بعد الإعادة) */
@@ -130,10 +131,10 @@ function sData(){const pc=orders.reduce((a,o)=>a+(o.payments||[]).length,0),cl=n
   <div class="card"><div class="row"><span><b>تنزيل نسخة احتياطية</b><br><span class="mu">ملف JSON بكل البيانات والإعدادات</span></span><button class="btn g" id="d_ex">تنزيل</button></div></div>
   <div class="card"><b>استرجاع نسخة</b><div class="mu">يدمج البيانات (السجل بنفس الرقم يُستبدل)</div><input type="file" id="d_im" accept=".json,application/json" style="margin-top:8px"></div>
   ${sep("منطقة الخطر")}<div class="card row"><span><b class="bad">نقل كل الطلبات إلى السلة</b><br><span class="mu">يمكن الاسترجاع من السلة</span></span><button class="btn s bad" id="d_del">نقل الكل</button></div>`;
-  $("d_ex").onclick=()=>{lists.gen.lastBackup=today();saveLists();dl(`نسخة-احتياطية-${today()}.json`,new Blob([JSON.stringify({v:5,orders,lists,expenses:ST.expenses,transfers:ST.transfers,bulk:ST.bulk,trash:ST.trash,bank:ST.bank,bankrules:BR},null,1)],{type:"application/json"}))};
+  $("d_ex").onclick=()=>{lists.gen.lastBackup=today();saveLists();dl(`نسخة-احتياطية-${today()}.json`,new Blob([JSON.stringify({v:5,orders,lists,expenses:ST.expenses,transfers:ST.transfers,bulk:ST.bulk,trash:ST.trash,bank:ST.bank,adj:ST.adj,bankrules:BR},null,1)],{type:"application/json"}))};
   $("d_im").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.orders))throw 0;
     if(!await ask(`استيراد ${d.orders.length} طلب${d.expenses?` و${d.expenses.length} مصروف`:""}${d.bank?` و${d.bank.length} شهر من كشوف البنك`:""}؟`,{ok:"استيراد"}))return;
-    for(const o of d.orders)if(o&&o.id)await save(o);for(const k of["expenses","transfers","bulk","trash","bank"])for(const x of(d[k]||[]))if(x&&x.id)await put(k,x);
+    for(const o of d.orders)if(o&&o.id)await save(o);for(const k of["expenses","transfers","bulk","trash","bank","adj"])for(const x of(d[k]||[]))if(x&&x.id)await put(k,x);
     if(d.bankrules&&Array.isArray(d.bankrules.rules)){BR={rules:d.bankrules.rules.slice(-200)};try{if(db)await db.doc("settings/bankrules").set(clone(BR))}catch(x){toast("تعذر استرجاع قواعد مطابقة البنك",1)}}
     if(d.lists){lists=mergeLists(d.lists);await saveLists()}logW("استيراد نسخة احتياطية");toast("تم الاسترجاع ✓")}catch(x){toast("ملف غير صالح",1)}};r.readAsText(f)};
   $("d_del").onclick=async()=>{if(await askText("للتأكيد اكتب كلمة: حذف")!=="حذف")return toast("لم يتم النقل");for(const o of orders.slice()){await put("trash",{...clone(o),deletedAt:new Date().toISOString(),deletedBy:ME.id||""});await del("orders",o.id)}logW("نقل كل الطلبات إلى السلة");toast("نُقلت كل الطلبات إلى السلة")}}
