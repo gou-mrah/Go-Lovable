@@ -40,7 +40,7 @@ const ROLE={admin:{n:"مدير",w:1,del:1,fin:1,finW:1,all:1,set:1,users:1,data:
 const UNK="— غير محدد —";
 
 /* ---------- state ---------- */
-let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[],adj:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
+let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[],adj:[],quests:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
 const ME={id:null,owner:false,edit:false,mk:""};
 let ready=false,rq=0,CC=new WeakMap();
 const F={from:"",to:"",q:"",view:"table",st:"",rep:"stl",tab:"d",fin:"tr",stK:"client",stP:"",ss:"gen"};

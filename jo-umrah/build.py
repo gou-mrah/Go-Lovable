@@ -2,7 +2,7 @@ import os
 D=os.path.dirname(os.path.abspath(__file__))+"/"
 # head.html = <head> + all CSS (extracted from the built v4; the extra CSS below is already inside it)
 head=open(D+"head.html",encoding="utf8").read()
-js="".join(open(D+f,encoding="utf8").read()+"\n" for f in ["1-core.js","2-io.js","3-views.js","4-fin.js","5-reports.js","6-settings.js","7-forms.js","9-bank.js","10-sync.js","11-dash.js","8-boot.js"])
+js="".join(open(D+f,encoding="utf8").read()+"\n" for f in ["1-core.js","2-io.js","3-views.js","4-fin.js","5-reports.js","6-settings.js","7-forms.js","9-bank.js","10-sync.js","11-dash.js","12-quests.js","8-boot.js"])
 js=js.replace("__LOGO__","data:image/png;base64,"+open(D+"logo.b64").read())
 def rep(a,b):
     global js
@@ -38,7 +38,18 @@ nav button{font-size:11px;padding:4px 2px}nav button span{font-size:19px}
 """
 if css.strip() not in head: head=head.replace("</style>",css+"</style>")
 # additions after v4 (kept separate so head.html stays the base)
-css2=".st.err i{background:#ef4444;box-shadow:0 0 0 3px #ef444455}\n"+".more{margin-top:12px;border:1px solid var(--bd);border-radius:12px;padding:0 10px 10px}.more>summary{cursor:pointer;padding:10px 0 4px;font-weight:700;color:var(--pr2)}.svg.sm{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}.svg.sm .svb{padding:6px 2px;font-size:12px}.svg.sm .svb span{font-size:18px}tr.adj td{color:#b8893f;font-style:italic}\n"
+QCSS=(".qban{cursor:pointer;border:2px solid var(--gold);background:linear-gradient(135deg,var(--goldbg),var(--card))}"
+".qbar{height:10px;border-radius:99px;background:var(--bd);overflow:hidden;margin:8px 0}.qbar.big{height:16px}.qbar i{display:block;height:100%;background:linear-gradient(90deg,var(--pr2),var(--gold));border-radius:99px;transition:width .8s}"
+".qhd{border:2px solid var(--pr2)}.qdots{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.qdots i{width:18px;height:8px;border-radius:4px;background:var(--bd)}.qdots i.on{background:var(--gold)}"
+".qc{border-inline-start:5px solid var(--gold)}.qc.qok{border-inline-start-color:var(--pr2);opacity:.8}.qc.qlock{opacity:.6;filter:grayscale(.6)}"
+".qn{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:99px;background:var(--gold);color:#2a2102;font-weight:800;margin-inline-end:6px}.qok .qn{background:var(--pr2);color:#fff}"
+".qxp{font-weight:800;color:#b8893f;white-space:nowrap}.qs{line-height:1.9;margin:6px 0}.qa{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.qa .btn{flex:1 1 auto}.qsm{margin-top:6px}"
+".qt{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}.qt th,.qt td{padding:6px;border-bottom:1px solid var(--bd);text-align:center}.qt td:first-child{text-align:start}"
+".qwin{text-align:center;font-size:17px;border:2px solid var(--gold);background:var(--goldbg)}"
+".qboom{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}.qboom span{position:absolute;top:-40px;animation:qfall 2.2s ease-in forwards}"
+".qboom b{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:44px;color:#b8893f;text-shadow:0 2px 12px #fff;animation:qpop 2.4s ease-out forwards}"
+"@keyframes qfall{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}@keyframes qpop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}20%{transform:translate(-50%,-50%) scale(1.15);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-90%) scale(1);opacity:0}}")
+css2=".st.err i{background:#ef4444;box-shadow:0 0 0 3px #ef444455}\n"+".more{margin-top:12px;border:1px solid var(--bd);border-radius:12px;padding:0 10px 10px}.more>summary{cursor:pointer;padding:10px 0 4px;font-weight:700;color:var(--pr2)}.svg.sm{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}.svg.sm .svb{padding:6px 2px;font-size:12px}.svg.sm .svb span{font-size:18px}tr.adj td{color:#b8893f;font-style:italic}"+QCSS+"\n"
 if css2.strip() not in head: head=head.replace("</style>",css2+"</style>")
 body='''<body>
 <header><div class="w hd"><div class="lg"><img id="logo" alt="شعار جو عمرة" src="data:,"></div><div class="ht"><h1 id="hT">جو عمرة</h1><p>نظام متابعة الطلبات والماليات والتقارير</p><span class="st sv" id="stc"><i></i><b>جارٍ الاتصال…</b></span><span class="rl" id="rlc"></span></div></div></header>

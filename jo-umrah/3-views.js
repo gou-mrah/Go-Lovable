@@ -16,7 +16,7 @@ function alertRow(a){const L={e:["عاجل","bad"],w:["تنبيه","warn"],i:["�
   return`<div class="card row al ${a.sev}" ${a.o?`data-id="${esc(a.o.id)}"`:a.g?`data-grp="${esc(a.g.id)}"`:a.pl?`data-pl="1"`:""}><span>${tag(L[0],L[1])} ${a.o?`<b>${esc(a.o.id)} · ${esc(a.o.client)}</b><br>`:""}<span class="mu">${esc(a.msg)}</span></span><span class="mu">←</span></div>`}
 function vDash(){const L=filt(),T=S(L),fx=n(lists.fx.rate),own=can("own"),al=alerts(),ex=can("all")?EXPF().reduce((a,x)=>a+expE(x),0):0;
   const g=agg(L,o=>(o.date||"").slice(0,7)).slice(-6),up=VO().filter(o=>LIVE(o)&&!isC(o)&&trv(o)&&daysTo(trv(o))>=0&&daysTo(trv(o))<=30).sort((a,b)=>trv(a).localeCompare(trv(b)));
-  let h=`<div class="strip"><div class="card row" id="fxc"><span>💱 1 ريال = <b>${nf4(fx)}</b> جنيه <span class="mu">(${dSh(lists.fx.date)})</span></span>${tag(fxAge()>7?"يحتاج تحديث":"محدّث",fxAge()>7?"bad":"ok")}</div>
+  let h=qBanner()+`<div class="strip"><div class="card row" id="fxc"><span>💱 1 ريال = <b>${nf4(fx)}</b> جنيه <span class="mu">(${dSh(lists.fx.date)})</span></span>${tag(fxAge()>7?"يحتاج تحديث":"محدّث",fxAge()>7?"bad":"ok")}</div>
    <div class="card row"><span>🔔 تنبيهات: <b>${al.length}</b> ${al.filter(a=>a.sev==="e").length?`· <b class="bad">${al.filter(a=>a.sev==="e").length} عاجلة</b>`:""}</span><span class="mu">${rangeTxt()}</span></div></div>`;
   if(own){const m=lists.meta.marketers[ME.mk]||{},cm=today().slice(0,7),ms=S(VO().filter(o=>LIVE(o)&&(o.date||"").startsWith(cm))).sale;
     h+=`<div class="kg">${kpi("مبيعاتي",fm(T.sale),1)}${kpi("عمولتي",fm(T.mk),2)}${(()=>{const aj=adjSum(ME.mk),cr=mkCredit(ME.mk),rem=T.mkDue+aj-cr;return(Math.abs(aj)>0.004?kpi(aj>=0?"مكافآتي":"خصومات عليّ",fm(Math.abs(aj)),0,aj>=0?"ok":"bad"):"")+kpi("المصروف لي",fm(T.jm+cr))+kpi("المتبقي لي",fm(rem),0,rem>0.5?"warn":"")})()}${kpi("طلباتي",T.n,0,"",T.pax+" معتمر")}${kpi("مديونيات عملائي",fm(T.debt),0,T.debt>0.5?"bad":"")}</div>
@@ -31,7 +31,7 @@ function vDash(){const L=filt(),T=S(L),fx=n(lists.fx.rate),own=can("own"),al=ale
   ${sep("أعلى الخدمات ربحًا (ج.م)")}<div class="card">${bars(agg(L,o=>o.service).sort((a,b)=>b.profit-a.profit).slice(0,5).map(x=>({l:x.k,v:x.profit})))}</div>`;
   if(!own)h+=`${sep("أكبر مديونيات العملاء")}${L.filter(o=>C(o).debt>0.5).sort((a,b)=>C(b).debt-C(a).debt).slice(0,5).map(o=>`<div class="card row" data-id="${esc(o.id)}"><span><b>${esc(o.client)}</b><br><span class="mu">${esc(o.id)} · ${esc(o.service)}</span></span><b class="bad">${fm(C(o).debt)}</b></div>`).join("")||'<div class="card mu">لا توجد مديونيات 🎉</div>'}`;
   $("main").innerHTML=h;
-  $("fxc").onclick=()=>{if(can("set")){F.tab="s";F.ss="fx";render()}};const aa=$("allA");if(aa)aa.onclick=()=>{F.allA=1;render()};bindCards($("main"))}
+  $("fxc").onclick=()=>{if(can("set")){F.tab="s";F.ss="fx";render()}};const aa=$("allA");if(aa)aa.onclick=()=>{F.allA=1;render()};const qb=$("qban");if(qb)qb.onclick=()=>qOpen();bindCards($("main"))}
 const fxAge=()=>Math.max(0,daysTo(today())-daysTo(lists.fx.date||today()));
 
 /* ---------- orders ---------- */

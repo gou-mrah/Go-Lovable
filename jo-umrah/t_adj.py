@@ -59,6 +59,14 @@ async def main():
         r=await ev("""(async()=>{F.tab='d';renderNow();F.tab='r';F.rep='mk';renderNow();F.tab='r';F.rep='jo';renderNow();F.tab='r';F.rep='cmp';renderNow();
           const od=window.dl;let blob;window.dl=(n,b)=>{blob=b};F.tab='s';F.ss='data';renderNow();$('d_ex').onclick();await new Promise(r=>setTimeout(r,30));window.dl=od;return JSON.parse(await blob.text()).adj.length})()""")
         ok(r==3,f"screens render and backup includes bonuses ({r})")
+        # quests: auto-solve when the order matches the paper, progress + XP update
+        r=await ev("""(async()=>{window.ask=async()=>true;await save({...B,id:'GU-0201',client:'ق',marketer:'كريمة',joPct:50,mkFix:450,sale:45000,cost:33500});
+          await put('quests',{id:'q01',n:1,xp:20,title:'t',order:'GU-0201',paper:{p:1500,j:1050,m:450},check:{type:'order'},fixes:[{label:'x',patch:{cost:43500}}]});
+          await put('quests',{id:'q02',n:2,xp:10,title:'i',info:'ok'});await new Promise(r=>setTimeout(r,50));F.tab='d';renderNow();
+          const a=qStats();qOpen();document.querySelector('[data-qf="q01"]').click();await new Promise(r=>setTimeout(r,500));
+          document.querySelector('[data-qi="q02"]').click();await new Promise(r=>setTimeout(r,500));const b=qStats();
+          return[!!document.getElementById('qban'),a.left,b.left,b.xp,C(orders.find(o=>o.id==='GU-0201')).profit,!!document.querySelector('.qwin')]})()""")
+        ok(r==[True,2,0,30,1500,True],f"quests: fix solves, progress and XP update {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())
