@@ -1,5 +1,5 @@
 /* ---------- Lovable sync (read-only: SELECT only) ---------- */
-const SYNC={pid:"762619ab-e347-4ef9-bd55-2716cbc572f1",floor:"2026-11-01",busy:0};
+const SYNC={pid:"762619ab-e347-4ef9-bd55-2716cbc572f1",floor:"2000-01-01",busy:0};
 const SYNC_SV={umrah:"برنامج عمرة",visa:"إصدار تأشيرة",flight:"حجز طيران",train:"حجز قطار الحرمين",other:"خدمة أخرى"};
 const SYNC_ST={pending:"جديد",confirmed:"مؤكد",completed:"مكتمل",cancelled:"ملغي",canceled:"ملغي"};
 const syncFrom=()=>{const g=String(lists.gen.syncFrom||"");return /^\d{4}-\d{2}-\d{2}$/.test(g)&&g>SYNC.floor?g:SYNC.floor};

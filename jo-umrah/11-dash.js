@@ -20,7 +20,7 @@ function dashFull(L,T){
   const mkX=[...mk,...[...new Set(ST.adj.filter(a=>inRange(a.date||"")).map(a=>a.mk))].filter(k=>k&&!mk.some(x=>x.k===k)).map(k=>({k,n:0,sale:0,mk:0,jm:0,mkDue:0}))];
   const tMk=table(["المسوق","الطلبات","المبيعات","عمولته","مكافأة / خصم","المصروف له","المتبقي له"],mkX.map(x=>{const a=adjSum(x.k),c=mkCredit(x.k);return[x.k,x.n,x.sale,x.mk,a,x.jm+c,x.mkDue+a-c]}),["الإجمالي",T.n,T.sale,T.mk,aj,toMk,mkRem]);
   /* data-readiness checks: what is still missing for an exact picture */
-  const chk=[],noPay=act.filter(o=>!(o.payments||[]).length),noSup=act.filter(o=>!o.supplier||!n(o.cost)),stale=fxAge()>7;
+  const chk=[],noPay=act.filter(o=>!(o.payments||[]).length&&!hist(o)),noSup=act.filter(o=>!o.supplier||!n(o.cost)),stale=fxAge()>7;
   if(noPay.length)chk.push(["bad",`${noPay.length} من ${act.length} طلبات بلا أي دفعة مسجّلة (مبيعاتها ${fm(noPay.reduce((a,o)=>a+C(o).saleE,0))}). لذلك «المحصّل» و«المدفوع للموردين» أقل من الواقع و«المتبقي» أكبر منه حتى تُربط التحويلات البنكية بالطلبات.`]);
   if(hasPlat&&Math.abs(platPaid-cliPaid)>1)chk.push(["warn",`المنصة تسجّل مدفوعات عملاء ${fm(platPaid)} بينما المسجّل هنا ${fm(cliPaid)} — الفرق ${fm(platPaid-cliPaid)} يُغلق بربط الدفعات البنكية.`]);
   if(noSup.length)chk.push(["warn",`طلبات بلا مورد أو بلا تكلفة: ${noSup.map(o=>esc(o.id)).join("، ")} — ربحها غير دقيق.`]);

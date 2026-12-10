@@ -211,6 +211,9 @@ const grp=id=>lists.groups.find(g=>g.id===id);
 const pkgOf=id=>lists.packages.find(p=>p.id===id);
 const trv=o=>o.travel||(o.meta&&(o.meta.travel||o.meta.dep))||((grp(o.group)||{}).date)||"";
 const paxOf=o=>Math.max(1,n(o.pax)||((o.travelers||[]).length)||1);
+/* طلبات ما قبل بدء التشغيل الفعلي (liveFrom، افتراضيًا 1 نوفمبر 2026): تاريخية مسدّدة خارج النظام —
+   تدخل في المبيعات والأرباح والتسويات، لكن لا مديونية ولا مستحق مورد/مسوق ما لم تُسجَّل لها دفعات */
+const CUT=()=>{const g=String((lists.gen||{}).liveFrom||"");return/^\d{4}-\d{2}-\d{2}$/.test(g)?g:"2026-11-01"},hist=o=>!!o&&!!o.date&&o.date<CUT();
 function calc(o){const r=rt(o),pay=o.payments||[],pr=p=>n(p.rate)||r,sc=cc(o.saleCur),kc=cc(o.costCur),cx=isC(o);
   const saleN=cx?n((o.cancel||{}).fee):n(o.sale),costN=cx?n((o.cancel||{}).pen):n(o.cost);
   const E=p=>conv(p.amount,p.cur,"EGP",pr(p)),N=(p,c)=>conv(p.amount,p.cur,c,pr(p));
@@ -220,11 +223,11 @@ function calc(o){const r=rt(o),pay=o.payments||[],pr=p=>n(p.rate)||r,sc=cc(o.sal
   const cs=sum(["c_sup"],E),cj=sum(["c_jo"],E),js=sum(["jo_sup"],E),jm=sum(["jo_mk"],E),jcl=sum(["jo_cli"],E),sjo=sum(["sup_jo"],E),scl=sum(["sup_cli"],E);
   const cliNat=sum(["c_sup","c_jo"],p=>N(p,sc))-sum(["jo_cli","sup_cli"],p=>N(p,sc));
   const supNat=sum(["c_sup","jo_sup"],p=>N(p,kc))-sum(["sup_jo","sup_cli"],p=>N(p,kc));
-  const debtNat=saleN-cliNat,supDueNat=costN-supNat,at=(p,c)=>conv(N(p,c),c,"EGP",r);
+  const H=hist(o)&&!pay.length,debtNat=H?0:saleN-cliNat,supDueNat=H?0:costN-supNat,at=(p,c)=>conv(N(p,c),c,"EGP",r);
   const cliE=cs+cj-jcl-scl,fr=(lists.gen.commOn==="collect"&&!cx)?(saleE>0?Math.min(1,Math.max(0,cliE/saleE)):0):1,mkE=mk*fr;
   let fxd=0;pay.forEach(p=>{if(p.type==="c_sup"||p.type==="jo_sup")fxd+=at(p,kc)-E(p);if(p.type==="c_sup"||p.type==="c_jo")fxd+=E(p)-at(p,sc)});
-  return{r,sc,kc,saleN,costN,costE,saleE,profit,jo,mk,cs,cj,js,jm,jcl,sjo,scl,cliPaid:cs+cj-jcl-scl,debtNat,supDueNat,
-    debt:conv(debtNat,sc,"EGP",r),supDue:conv(supDueNat,kc,"EGP",r),mkEarn:mkE,mkDue:mkE-jm,cash:cj+sjo-js-jm-jcl,fxd}}
+  return{r,sc,kc,saleN,costN,costE,saleE,profit,jo,mk,cs,cj,js,jm,jcl,sjo,scl,cliPaid:H?saleE:cs+cj-jcl-scl,hist:H,debtNat,supDueNat,
+    debt:conv(debtNat,sc,"EGP",r),supDue:conv(supDueNat,kc,"EGP",r),mkEarn:mkE,mkDue:H?0:mkE-jm,cash:cj+sjo-js-jm-jcl,fxd}}
 function nextInst(o){const I=o.inst;if(!I||!I.length)return null;let P=C(o).saleN-C(o).debtNat;for(const x of I){const a=n(x.amount);if(P>=a-0.5){P-=a;continue}return{date:x.date,due:a-Math.max(P,0)}}return null}
 const STG=[[/عمرة|برنامج/,["دفع العميل","التأشيرة","تذكرة الطيران","الفندق","تسليم المستندات"]],[/تأشيرة/,["استلام الأوراق","إصدار التأشيرة","تسليم العميل"]],[/طيران/,["حجز التذكرة","إصدار التذكرة","تسليم العميل"]],[/فندق/,["تأكيد الحجز","إرسال الفاوتشر"]],[/قطار/,["حجز التذكرة","تسليم التذكرة"]],[/نقل|مواصلات/,["تأكيد السائق","تسليم تفاصيل النقل"]]];
 const stagesFor=o=>{const s=(STG.find(x=>x[0].test(o.service||""))||[0,["تنفيذ الخدمة","التسليم"]])[1];return s};
@@ -1300,7 +1303,7 @@ function bkManual(l){const inn=l.a>0,cu=acCur(l.acct),KS=inn?[["pay:c_jo","دف�
       if(await bkApply(l,s))toast("تم ✓");fBank()})}
 
 /* ---------- Lovable sync (read-only: SELECT only) ---------- */
-const SYNC={pid:"762619ab-e347-4ef9-bd55-2716cbc572f1",floor:"2026-11-01",busy:0};
+const SYNC={pid:"762619ab-e347-4ef9-bd55-2716cbc572f1",floor:"2000-01-01",busy:0};
 const SYNC_SV={umrah:"برنامج عمرة",visa:"إصدار تأشيرة",flight:"حجز طيران",train:"حجز قطار الحرمين",other:"خدمة أخرى"};
 const SYNC_ST={pending:"جديد",confirmed:"مؤكد",completed:"مكتمل",cancelled:"ملغي",canceled:"ملغي"};
 const syncFrom=()=>{const g=String(lists.gen.syncFrom||"");return /^\d{4}-\d{2}-\d{2}$/.test(g)&&g>SYNC.floor?g:SYNC.floor};
@@ -1399,7 +1402,7 @@ function dashFull(L,T){
   const mkX=[...mk,...[...new Set(ST.adj.filter(a=>inRange(a.date||"")).map(a=>a.mk))].filter(k=>k&&!mk.some(x=>x.k===k)).map(k=>({k,n:0,sale:0,mk:0,jm:0,mkDue:0}))];
   const tMk=table(["المسوق","الطلبات","المبيعات","عمولته","مكافأة / خصم","المصروف له","المتبقي له"],mkX.map(x=>{const a=adjSum(x.k),c=mkCredit(x.k);return[x.k,x.n,x.sale,x.mk,a,x.jm+c,x.mkDue+a-c]}),["الإجمالي",T.n,T.sale,T.mk,aj,toMk,mkRem]);
   /* data-readiness checks: what is still missing for an exact picture */
-  const chk=[],noPay=act.filter(o=>!(o.payments||[]).length),noSup=act.filter(o=>!o.supplier||!n(o.cost)),stale=fxAge()>7;
+  const chk=[],noPay=act.filter(o=>!(o.payments||[]).length&&!hist(o)),noSup=act.filter(o=>!o.supplier||!n(o.cost)),stale=fxAge()>7;
   if(noPay.length)chk.push(["bad",`${noPay.length} من ${act.length} طلبات بلا أي دفعة مسجّلة (مبيعاتها ${fm(noPay.reduce((a,o)=>a+C(o).saleE,0))}). لذلك «المحصّل» و«المدفوع للموردين» أقل من الواقع و«المتبقي» أكبر منه حتى تُربط التحويلات البنكية بالطلبات.`]);
   if(hasPlat&&Math.abs(platPaid-cliPaid)>1)chk.push(["warn",`المنصة تسجّل مدفوعات عملاء ${fm(platPaid)} بينما المسجّل هنا ${fm(cliPaid)} — الفرق ${fm(platPaid-cliPaid)} يُغلق بربط الدفعات البنكية.`]);
   if(noSup.length)chk.push(["warn",`طلبات بلا مورد أو بلا تكلفة: ${noSup.map(o=>esc(o.id)).join("، ")} — ربحها غير دقيق.`]);

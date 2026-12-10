@@ -62,6 +62,9 @@ const grp=id=>lists.groups.find(g=>g.id===id);
 const pkgOf=id=>lists.packages.find(p=>p.id===id);
 const trv=o=>o.travel||(o.meta&&(o.meta.travel||o.meta.dep))||((grp(o.group)||{}).date)||"";
 const paxOf=o=>Math.max(1,n(o.pax)||((o.travelers||[]).length)||1);
+/* طلبات ما قبل بدء التشغيل الفعلي (liveFrom، افتراضيًا 1 نوفمبر 2026): تاريخية مسدّدة خارج النظام —
+   تدخل في المبيعات والأرباح والتسويات، لكن لا مديونية ولا مستحق مورد/مسوق ما لم تُسجَّل لها دفعات */
+const CUT=()=>{const g=String((lists.gen||{}).liveFrom||"");return/^\d{4}-\d{2}-\d{2}$/.test(g)?g:"2026-11-01"},hist=o=>!!o&&!!o.date&&o.date<CUT();
 function calc(o){const r=rt(o),pay=o.payments||[],pr=p=>n(p.rate)||r,sc=cc(o.saleCur),kc=cc(o.costCur),cx=isC(o);
   const saleN=cx?n((o.cancel||{}).fee):n(o.sale),costN=cx?n((o.cancel||{}).pen):n(o.cost);
   const E=p=>conv(p.amount,p.cur,"EGP",pr(p)),N=(p,c)=>conv(p.amount,p.cur,c,pr(p));
@@ -71,11 +74,11 @@ function calc(o){const r=rt(o),pay=o.payments||[],pr=p=>n(p.rate)||r,sc=cc(o.sal
   const cs=sum(["c_sup"],E),cj=sum(["c_jo"],E),js=sum(["jo_sup"],E),jm=sum(["jo_mk"],E),jcl=sum(["jo_cli"],E),sjo=sum(["sup_jo"],E),scl=sum(["sup_cli"],E);
   const cliNat=sum(["c_sup","c_jo"],p=>N(p,sc))-sum(["jo_cli","sup_cli"],p=>N(p,sc));
   const supNat=sum(["c_sup","jo_sup"],p=>N(p,kc))-sum(["sup_jo","sup_cli"],p=>N(p,kc));
-  const debtNat=saleN-cliNat,supDueNat=costN-supNat,at=(p,c)=>conv(N(p,c),c,"EGP",r);
+  const H=hist(o)&&!pay.length,debtNat=H?0:saleN-cliNat,supDueNat=H?0:costN-supNat,at=(p,c)=>conv(N(p,c),c,"EGP",r);
   const cliE=cs+cj-jcl-scl,fr=(lists.gen.commOn==="collect"&&!cx)?(saleE>0?Math.min(1,Math.max(0,cliE/saleE)):0):1,mkE=mk*fr;
   let fxd=0;pay.forEach(p=>{if(p.type==="c_sup"||p.type==="jo_sup")fxd+=at(p,kc)-E(p);if(p.type==="c_sup"||p.type==="c_jo")fxd+=E(p)-at(p,sc)});
-  return{r,sc,kc,saleN,costN,costE,saleE,profit,jo,mk,cs,cj,js,jm,jcl,sjo,scl,cliPaid:cs+cj-jcl-scl,debtNat,supDueNat,
-    debt:conv(debtNat,sc,"EGP",r),supDue:conv(supDueNat,kc,"EGP",r),mkEarn:mkE,mkDue:mkE-jm,cash:cj+sjo-js-jm-jcl,fxd}}
+  return{r,sc,kc,saleN,costN,costE,saleE,profit,jo,mk,cs,cj,js,jm,jcl,sjo,scl,cliPaid:H?saleE:cs+cj-jcl-scl,hist:H,debtNat,supDueNat,
+    debt:conv(debtNat,sc,"EGP",r),supDue:conv(supDueNat,kc,"EGP",r),mkEarn:mkE,mkDue:H?0:mkE-jm,cash:cj+sjo-js-jm-jcl,fxd}}
 function nextInst(o){const I=o.inst;if(!I||!I.length)return null;let P=C(o).saleN-C(o).debtNat;for(const x of I){const a=n(x.amount);if(P>=a-0.5){P-=a;continue}return{date:x.date,due:a-Math.max(P,0)}}return null}
 const STG=[[/عمرة|برنامج/,["دفع العميل","التأشيرة","تذكرة الطيران","الفندق","تسليم المستندات"]],[/تأشيرة/,["استلام الأوراق","إصدار التأشيرة","تسليم العميل"]],[/طيران/,["حجز التذكرة","إصدار التذكرة","تسليم العميل"]],[/فندق/,["تأكيد الحجز","إرسال الفاوتشر"]],[/قطار/,["حجز التذكرة","تسليم التذكرة"]],[/نقل|مواصلات/,["تأكيد السائق","تسليم تفاصيل النقل"]]];
 const stagesFor=o=>{const s=(STG.find(x=>x[0].test(o.service||""))||[0,["تنفيذ الخدمة","التسليم"]])[1];return s};
