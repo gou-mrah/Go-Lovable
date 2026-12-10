@@ -57,7 +57,10 @@ function syncMe(){const r=(ROLES.u||{})[ME.id];ME.mk=myRole()==="mk"&&r?r.mk:""}
 /* ---------- money ---------- */
 const rt=o=>n(o.rate)||n(lists.fx.rate)||1;
 const conv=(v,a,b,r)=>cc(a)===cc(b)?n(v):(cc(a)==="SAR"?n(v)*r:n(v)/r);
-const LIVE=o=>o.status!==QT,isC=o=>o.status===CN,isQ=o=>o.status===QT;
+/* طلب بلا مورد = «معلق» لاستكمال البيانات: خارج كل الحسابات (مبيعات، أرباح، عمولات، مديونيات، تسويات)
+   حتى يُحدَّد مورده؛ دفعاته الفعلية تبقى في أرصدة الحسابات البنكية لأنها نقد حقيقي */
+const PN="معلق",isP=o=>!!o&&o.status!==QT&&o.status!==CN&&!String(o.supplier||"").trim();
+const LIVE=o=>o.status!==QT&&!isP(o),isC=o=>o.status===CN,isQ=o=>o.status===QT;
 const grp=id=>lists.groups.find(g=>g.id===id);
 const pkgOf=id=>lists.packages.find(p=>p.id===id);
 const trv=o=>o.travel||(o.meta&&(o.meta.travel||o.meta.dep))||((grp(o.group)||{}).date)||"";

@@ -67,6 +67,14 @@ async def main():
           document.querySelector('[data-qi="q02"]').click();await new Promise(r=>setTimeout(r,500));const b=qStats();
           return[!!document.getElementById('qban'),a.left,b.left,b.xp,C(orders.find(o=>o.id==='GU-0201')).profit,!!document.querySelector('.qwin')]})()""")
         ok(r==[True,2,0,30,1500,True],f"quests: fix solves, progress and XP update {r}")
+        # pending: order without supplier is out of every calculation until its supplier is set
+        r=await ev("""(async()=>{F.from='';F.to='';const s0=S(filt()).sale,a0=accounts().find(a=>a.a==='حساب توعية CIB').bal;
+          await save({...B,id:'GU-0301',client:'م',supplier:'',sale:9000,cost:0,payments:[{type:'c_jo',amount:2000,cur:'EGP',date:'2026-11-20',source:'حساب توعية CIB'}]});
+          const s1=S(filt()).sale,a1=accounts().find(a=>a.a==='حساب توعية CIB').bal,inStl=report('stl',filt()).rows.some(r=>r._id==='GU-0301');
+          F.tab='d';renderNow();const banner=!!document.getElementById('pendc');F.tab='o';F.st=PN;renderNow();const listed=curOrders().map(o=>o.id);
+          const o=clone(orders.find(o=>o.id==='GU-0301'));o.supplier='رواد البيت';o.cost=7000;await save(o);const s2=S(filt()).sale;F.st='';
+          return[s1-s0,a1-a0,inStl,banner,listed,s2-s0]})()""")
+        ok(r==[0,2000,False,True,["GU-0301"],9000],f"pending order excluded until supplier set; cash still counted {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())

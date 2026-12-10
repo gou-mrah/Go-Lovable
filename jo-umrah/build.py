@@ -45,6 +45,7 @@ QCSS=(".qban{cursor:pointer;border:2px solid var(--gold);background:linear-gradi
 ".qn{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:99px;background:var(--gold);color:#2a2102;font-weight:800;margin-inline-end:6px}.qok .qn{background:var(--pr2);color:#fff}"
 ".qxp{font-weight:800;color:#b8893f;white-space:nowrap}.qs{line-height:1.9;margin:6px 0}.qa{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.qa .btn{flex:1 1 auto}.qsm{margin-top:6px}"
 ".qt{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}.qt th,.qt td{padding:6px;border-bottom:1px solid var(--bd);text-align:center}.qt td:first-child{text-align:start}"
+".pendc{cursor:pointer;border:2px dashed #d99a2b;background:var(--goldbg)}tr.pend td{color:var(--mu);background:repeating-linear-gradient(45deg,transparent 0 8px,#d99a2b14 8px 16px)}"
 ".qwin{text-align:center;font-size:17px;border:2px solid var(--gold);background:var(--goldbg)}"
 ".qboom{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}.qboom span{position:absolute;top:-40px;animation:qfall 2.2s ease-in forwards}"
 ".qboom b{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:44px;color:#b8893f;text-shadow:0 2px 12px #fff;animation:qpop 2.4s ease-out forwards}"
