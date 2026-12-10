@@ -43,6 +43,8 @@ async def main():
         ok(abs(r["dNet"]-300)<0.01,f"company net profit reduced by net bonuses (1000-700=300) {r['dNet']}")
         ok(r["k"]==[1000,1000,0,2000] and r["a"]==[1500,-700,0,800],f"marketer report: commission, bonus, paid, remaining {r['k']} {r['a']}")
         ok(abs(r["st"]-2000)<0.01 and abs(r["st2"]-800)<0.01,f"marketer statements include bonus/deduction {r['st']} {r['st2']}")
+        r=await ev("""(()=>{const s=report('stl',VO());const k=s.kpis;return{tot:s.total,sub:s.rows.filter(r=>r._cls==='sub').map(r=>[r[1],r[5],r[6]]),kp:[k[0][1],k[1][1]]}})()""")
+        ok(r["sub"]==[["صافي عبدالرحمن",2200,800],["صافي كريمة",0,2000]] and r["kp"]==[2200,2800] and r["tot"][4:]==[5000,2200,2800],f"monthly settlement mirrors the paper sheet {r}")
         # paying Karima 2000 as one bulk payment: 1000 to the order, 1000 stays as credit and settles the bonus
         r=await ev("""(async()=>{const bb={id:'BK1',type:'mk',party:'كريمة',amount:2000,cur:'EGP',rate:14.5,date:'2026-12-01',source:'حساب توعية CIB',note:''};
           const {plan,left}=allocPlan('mk','كريمة',2000,'EGP',14.5);await bulkExec(bb,plan,left);await new Promise(r=>setTimeout(r,50));

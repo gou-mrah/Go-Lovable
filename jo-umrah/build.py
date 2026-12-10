@@ -38,7 +38,7 @@ nav button{font-size:11px;padding:4px 2px}nav button span{font-size:19px}
 """
 if css.strip() not in head: head=head.replace("</style>",css+"</style>")
 # additions after v4 (kept separate so head.html stays the base)
-css2=".st.err i{background:#ef4444;box-shadow:0 0 0 3px #ef444455}\n"+".more{margin-top:12px;border:1px solid var(--bd);border-radius:12px;padding:0 10px 10px}.more>summary{cursor:pointer;padding:10px 0 4px;font-weight:700;color:var(--pr2)}.svg.sm{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}.svg.sm .svb{padding:6px 2px;font-size:12px}.svg.sm .svb span{font-size:18px}\n"
+css2=".st.err i{background:#ef4444;box-shadow:0 0 0 3px #ef444455}\n"+".more{margin-top:12px;border:1px solid var(--bd);border-radius:12px;padding:0 10px 10px}.more>summary{cursor:pointer;padding:10px 0 4px;font-weight:700;color:var(--pr2)}.svg.sm{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}.svg.sm .svb{padding:6px 2px;font-size:12px}.svg.sm .svb span{font-size:18px}tr.adj td{color:#b8893f;font-style:italic}\n"
 if css2.strip() not in head: head=head.replace("</style>",css2+"</style>")
 body='''<body>
 <header><div class="w hd"><div class="lg"><img id="logo" alt="شعار جو عمرة" src="data:,"></div><div class="ht"><h1 id="hT">جو عمرة</h1><p>نظام متابعة الطلبات والماليات والتقارير</p><span class="st sv" id="stc"><i></i><b>جارٍ الاتصال…</b></span><span class="rl" id="rlc"></span></div></div></header>
