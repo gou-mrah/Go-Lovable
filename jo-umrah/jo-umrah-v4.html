@@ -267,6 +267,8 @@ const supMeta=s=>((lists.meta.suppliers||{})[s])||{};
 const supFull=s=>{const c=String(supMeta(s).company||"").trim();return c&&c!==s?c+" — "+s:(s||"")};
 const supCur=s=>{const c=supMeta(s).cur;return c?cc(c):""};
 const supBank=s=>{const m=supMeta(s);return[m.bank,m.holder,m.acc].filter(Boolean).join(" · ")};
+/* حساب موقوف (meta.off): يبقى بتاريخه وأرصدته، ويختفي من قوائم الاختيار الجديدة */
+const srcL=v=>{const A=lists.sources.filter(a=>!acMeta(a).off);return v&&!A.includes(v)&&lists.sources.includes(v)?[...A,v]:A};
 const acKind=a=>{const k=acMeta(a).kind;return k==="pr"||k==="co"?k:(/شخصي|الشريك/.test(a||"")?"pr":"co")};
 const acOwner=a=>String(acMeta(a).owner||"").trim()||"صاحب الشركة";
 const acOpen=a=>acKind(a)==="pr"?0:n(acMeta(a).open);
@@ -496,7 +498,7 @@ function vFin(){const T=[["pos","📊 الموقف المالي"],["tr","🏦 ا
   document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>{F.fin=b.dataset.fn;render()});
   ({pos:fPos,tr:fTreasury,st:fStmt,ex:fExp,bk:fBulk,tf:fTrf,rc:fBank})[F.fin]()}
 function fTreasury(){const A=accounts(),CO=A.filter(x=>acKind(x.a)!=="pr"),PR=A.filter(x=>acKind(x.a)==="pr"),PL=partnerLedger().rows,fx=n(lists.fx.rate),w=can("finW"),tot=CO.reduce((a,x)=>a+x.balE,0),plE=PL.reduce((a,r)=>a+r.balE,0);
-  const accCard=x=>`<div class="card acc" data-ac="${esc(x.a)}"><div class="row"><b>${esc(x.a)}</b>${tag(CUR[x.cur])}</div><div class="big ${x.bal<0?"bad":""}">${fc(x.bal,x.cur)}</div>${x.cur==="SAR"?`<div class="mu">≈ ${fm(x.balE)}</div>`:""}
+  const accCard=x=>`<div class="card acc" data-ac="${esc(x.a)}"><div class="row"><b>${esc(x.a)}</b><span>${acMeta(x.a).off?tag("موقوف","warn")+" ":""}${tag(CUR[x.cur])}</span></div><div class="big ${x.bal<0?"bad":""}">${fc(x.bal,x.cur)}</div>${x.cur==="SAR"?`<div class="mu">≈ ${fm(x.balE)}</div>`:""}
    <div class="row mu"><span>وارد ${nf(x.inP)}</span><span>صادر ${nf(x.outP)}</span><span>${x.cnt} حركة</span></div></div>`;
   $("fin").innerHTML=`<div class="kg">${kpi("رصيد خزينة الشركة",fm(tot),1,"","حسابات الشركة بالجنيه بسعر الصرف الحالي")}${kpi(plE>=0?"عهدة لدى الشريك":"مستحق للشريك",fm(Math.abs(plE)),0,Math.abs(plE)>0.5?"warn":"","صافي حساب الشريك الجاري")}${kpi("مركز الشركة الصافي",fm(tot+plE),2,"","الخزينة + العهدة − المستحق للشريك")}</div>
   <div class="row" style="margin:10px 0"><b>حسابات الشركة</b>${w?'<button class="btn s" id="tfA">🔁 تحويل بين الحسابات</button>':""}</div>
@@ -616,7 +618,7 @@ function expForm(id){const x=id?clone(ST.expenses.find(e=>e.id===id)):{id:"X"+ui
   <div class="two"><div><label for="e_d">التاريخ</label><input id="e_d" type="date" value="${esc(x.date)}"></div><div><label for="e_c">الفئة</label><select id="e_c">${opts(lists.expCats,x.cat)}</select></div></div>
   <label for="e_a">المبلغ</label><div class="cur"><input id="e_a" type="number" inputmode="decimal" value="${esc(x.amount)}">${curSel('id="e_u"',x.cur)}</div>
   <div id="e_rr" ${cc(x.cur)==="SAR"?"":"hidden"}><label for="e_r">سعر الصرف</label><input id="e_r" type="number" step="0.0001" value="${esc(x.rate)}"></div>
-  <label for="e_s">دُفع من حساب</label><select id="e_s">${opts(lists.sources,x.source,1)}</select>
+  <label for="e_s">دُفع من حساب</label><select id="e_s">${opts(srcL(x.source),x.source,1)}</select>
   <label for="e_n">ملاحظات</label><input id="e_n" value="${esc(x.note)}"><button class="btn" id="e_ok" style="width:100%;margin-top:12px">حفظ</button>`);
   $("x").onclick=close;$("e_u").onchange=e=>$("e_rr").hidden=e.target.value!=="SAR";
   $("e_ok").onclick=async()=>{x.date=$("e_d").value||today();x.cat=$("e_c").value;x.amount=n($("e_a").value);x.cur=cc($("e_u").value);x.rate=n($("e_r").value)||n(lists.fx.rate);x.source=$("e_s").value;x.note=$("e_n").value.trim();
@@ -627,7 +629,7 @@ function fTrf(){const L=ST.transfers.filter(t=>inRange(t.date||"")).sort((a,b)=>
   $("fin").innerHTML=`<div class="row" style="margin-bottom:10px"><b>التحويلات بين الحسابات</b>${w?'<button class="btn" id="tfA">＋ تحويل</button>':""}</div>
   ${table([...(w?["إجراءات"]:[]),"التاريخ","من","إلى","المبلغ المحوَّل","المبلغ الواصل","ملاحظات"],L.map(t=>{const r=[t.date,t.from,t.to,fc(t.amount,acCur(t.from)),fc(t.amountTo,acCur(t.to)),t.note||""];return w?[{h:`<button class="ib d" data-td="${t.id}">🗑</button>`,t:""},...r]:r}))}`;
   const a=$("tfA");if(a)a.onclick=()=>trfForm();document.querySelectorAll("[data-td]").forEach(b=>b.onclick=async()=>{const t=ST.transfers.find(x=>x.id===b.dataset.td);if(t&&await ask(`حذف تحويل ${fc(t.amount,acCur(t.from))} من ${t.from} إلى ${t.to}؟`,{danger:1,ok:"حذف"}))del("transfers",t.id,"حذف تحويل من "+t.from+" إلى "+t.to)})}
-function trfForm(pre){pre=pre||{};const S0=lists.sources;const t={id:"T"+uid(),date:today(),from:pre.from||S0[0]||"",to:pre.to||S0[1]||"",amount:"",rate:n(lists.fx.rate),amountTo:"",note:pre.note||""};
+function trfForm(pre){pre=pre||{};const S0=srcL();const t={id:"T"+uid(),date:today(),from:pre.from||S0[0]||"",to:pre.to||S0[1]||"",amount:"",rate:n(lists.fx.rate),amountTo:"",note:pre.note||""};
   open(`<div class="row"><b>تحويل بين الحسابات</b><button class="btn s" id="x">إغلاق</button></div>
   <div class="two"><div><label for="t_f">من حساب</label><select id="t_f">${opts(S0,t.from)}</select></div><div><label for="t_t">إلى حساب</label><select id="t_t">${opts(S0,t.to)}</select></div></div>
   <div class="two"><div><label for="t_a">المبلغ المحوَّل <span id="t_fc"></span></label><input id="t_a" type="number" inputmode="decimal"></div><div id="t_rr"><label for="t_r">سعر الصرف</label><input id="t_r" type="number" step="0.0001" value="${t.rate}"></div></div>
@@ -670,7 +672,7 @@ function bulkForm(){const b={id:"B"+uid(),type:"sup",party:lists.suppliers[0]||"
   <div class="two"><div><label for="b_t">الجهة</label><select id="b_t"><option value="sup">مورد</option><option value="mk">مسوق</option></select></div><div><label for="b_p">الاسم</label><select id="b_p"></select></div></div>
   <label for="b_a">المبلغ</label><div class="cur"><input id="b_a" type="number" inputmode="decimal">${curSel('id="b_c"',"EGP")}</div>
   <div id="b_rr" hidden><label for="b_r">سعر الصرف</label><input id="b_r" type="number" step="0.0001" value="${b.rate}"></div>
-  <div class="two"><div><label for="b_d">التاريخ</label><input id="b_d" type="date" value="${b.date}"></div><div><label for="b_s">من حساب</label><select id="b_s">${opts(lists.sources,"",1)}</select></div></div>
+  <div class="two"><div><label for="b_d">التاريخ</label><input id="b_d" type="date" value="${b.date}"></div><div><label for="b_s">من حساب</label><select id="b_s">${opts(srcL(),"",1)}</select></div></div>
   <label for="b_n">ملاحظات</label><input id="b_n"><div class="card" id="b_pv" style="margin-top:10px"></div><button class="btn" id="b_ok" style="width:100%">تأكيد وتوزيع الدفعة</button>`);
   const fillP=()=>{const t=$("b_t").value,P=t==="sup"?parties("supplier"):parties("marketer");$("b_p").innerHTML=opts(P,P[0]);supC()};
   const supC=()=>{if($("b_t").value==="sup"){const sc=supCur($("b_p").value);if(sc)$("b_c").value=sc}};
@@ -774,7 +776,7 @@ function sarPos(){const live=VO().filter(LIVE),fx=n(lists.fx.rate);
 const SC={services:{f:[["icon","الأيقونة (رمز تعبيري)","text"]],use:o=>o.service,fld:"service"},
  suppliers:{f:[["company","اسم الشركة (المورد غالبًا شركة، والاسم أعلاه هو المسؤول عنها)","text"],["alias","اسم/أسماء كما تظهر في كشف البنك (مفصولة بفاصلة)","text"],["cur","عملة التعامل والتسديد للمورد","cur"],["bank","اسم البنك","text"],["holder","اسم صاحب الحساب","text"],["acc","رقم الحساب / IBAN","text"],["phone","رقم الجوال","tel"],["note","ملاحظات","text"]],use:o=>o.supplier,fld:"supplier"},
  marketers:{f:[["phone","رقم الجوال","tel"],["pct","نسبة جو عمرة الافتراضية %","number"],["alias","اسم/أسماء كما تظهر في كشف البنك (مفصولة بفاصلة)","text"],["svcPct","نسبة جو عمرة حسب الخدمة (مثال: حجز فندق:40؛ حجز طيران:50)","text"],["fixPax","عمولة ثابتة للمسوق عن كل معتمر (ج.م) — بدل النسبة","number"],["target","الهدف الشهري للمبيعات (ج.م)","number"]],use:o=>o.marketer,fld:"marketer"},
- sources:{f:[["cur","عملة الحساب","cur"],["kind","نوع الحساب","kind"],["owner","صاحب الحساب الشخصي (للحساب الشخصي فقط)","text"],["open","الرصيد الافتتاحي (لحسابات الشركة فقط)","number"],["note","ملاحظات","text"]],use:o=>(o.payments||[]).some(p=>p.source)?o.payments.map(p=>p.source):[],fld:"source"},
+ sources:{f:[["cur","عملة الحساب","cur"],["kind","نوع الحساب","kind"],["owner","صاحب الحساب الشخصي (للحساب الشخصي فقط)","text"],["open","الرصيد الافتتاحي (لحسابات الشركة فقط)","number"],["off","الحالة","off"],["note","ملاحظات","text"]],use:o=>(o.payments||[]).some(p=>p.source)?o.payments.map(p=>p.source):[],fld:"source"},
  expCats:{f:[],use:()=>null,fld:null}};
 function applyTheme(t){const r=document.documentElement;if(t==="auto")r.removeAttribute("data-theme");else r.dataset.theme=t;try{localStorage.setItem("jt",t)}catch(e){}}
 function vSettings(){const T=[["gen","⚙️ عام"],["services","🧾 الخدمات"],["suppliers","🏢 الموردون"],["marketers","🤝 المسوقون"],["sources","🏦 الحسابات"],["expCats","🏷 فئات المصروفات"],["packages","📦 الباقات"],["fx","💱 العملات"],["audit","🔍 التدقيق"],
@@ -794,7 +796,7 @@ function sList(k){const c=SC[k],M=lists.meta[k]||{};
     lists[k2].splice(+i,1);if(lists.meta[k2])delete lists.meta[k2][nm];saveLists("حذف «"+nm+"» من "+LBL[k2]);toast("تم الحذف")})}
 function editItem(k,i){const c=SC[k],isNew=i===""||i==null,old=isNew?"":lists[k][+i],m=((lists.meta[k]||{})[old])||{};
   open(`<div class="row"><b>${isNew?"إضافة":"تعديل"} — ${LBL[k]}</b><button class="btn s" id="x">إغلاق</button></div><label for="e_name">الاسم</label><input id="e_name" value="${esc(old)}">
-  ${c.f.map(f=>`<label for="e_${f[0]}">${f[1]}</label>${f[2]==="cur"?curSel(`id="e_${f[0]}"`,m.cur||acCur(old)):f[2]==="kind"?`<select id="e_${f[0]}"><option value="co" ${(m.kind||(old?acKind(old):"co"))==="co"?"selected":""}>حساب الشركة</option><option value="pr" ${(m.kind||(old?acKind(old):"co"))==="pr"?"selected":""}>حساب شخصي — أموال الشركة فيه عهدة وما يُدفع منه دَين على الشركة</option></select>`:`<input id="e_${f[0]}" type="${f[2]}" ${f[2]==="number"?'inputmode="decimal"':""} value="${esc(m[f[0]]??"")}">`}`).join("")}
+  ${c.f.map(f=>`<label for="e_${f[0]}">${f[1]}</label>${f[2]==="cur"?curSel(`id="e_${f[0]}"`,m.cur||acCur(old)):f[2]==="off"?`<select id="e_${f[0]}"><option value="">نشط</option><option value="1" ${m.off?"selected":""}>موقوف — يبقى بتاريخه ولا يظهر في الاختيارات الجديدة</option></select>`:f[2]==="kind"?`<select id="e_${f[0]}"><option value="co" ${(m.kind||(old?acKind(old):"co"))==="co"?"selected":""}>حساب الشركة</option><option value="pr" ${(m.kind||(old?acKind(old):"co"))==="pr"?"selected":""}>حساب شخصي — أموال الشركة فيه عهدة وما يُدفع منه دَين على الشركة</option></select>`:`<input id="e_${f[0]}" type="${f[2]}" ${f[2]==="number"?'inputmode="decimal"':""} value="${esc(m[f[0]]??"")}">`}`).join("")}
   <button class="btn" id="e_save" style="width:100%;margin-top:14px">حفظ</button>`);
   $("x").onclick=close;
   $("e_save").onclick=async()=>{const name=$("e_name").value.trim();if(!name)return toast("الاسم مطلوب",1);
@@ -963,9 +965,9 @@ function fv(){const o=W.o,own=can("own"),tf=tplFor(o.service),k=tk(o),tl=(tf.fin
   <label for="w_email">البريد الإلكتروني</label><input id="w_email" data-w="email" type="email" value="${esc(o.email)}">
   <label for="w_joPct">نسبة جو عمرة من الربح: <b id="pv_p">${o.joPct}</b>%</label><input id="w_joPct" class="rg" type="range" min="0" max="100" data-w="joPct" value="${o.joPct}" ${own?"disabled":""}>
   ${own?"":`<label for="w_mkFix">عمولة ثابتة للمسوق (ج.م) — تحلّ محل النسبة</label><input id="w_mkFix" data-w="mkFix" type="number" inputmode="decimal" value="${o.mkFix||""}">`}
-  <div class="two"><div><label for="w_due">موعد سداد المتبقي</label><input id="w_due" type="date" data-w="due" value="${esc(o.due||"")}"></div><div><label for="w_source">حساب التحويل الافتراضي</label>${wsel(lists.sources,o.source,"source",!own)}</div></div>
+  <div class="two"><div><label for="w_due">موعد سداد المتبقي</label><input id="w_due" type="date" data-w="due" value="${esc(o.due||"")}"></div><div><label for="w_source">حساب التحويل الافتراضي</label>${wsel(srcL(o.source),o.source,"source",!own)}</div></div>
   <label for="w_status">حالة الطلب</label><select id="w_status" data-w="status" ${o.status===CN?"disabled":""}>${opts(SO,o.status)}</select>
-  ${W.edit?"":`${sep("دفعات أولية")}<div class="two"><div><label for="p2">العميل ← جو عمرة</label><div class="cur"><input id="p2" data-p="c_jo" type="number" inputmode="decimal" value="${W.pay.c_jo}">${curSel('data-p="c_jo_cur" aria-label="العملة"',W.pay.c_jo_cur)}</div></div><div><label for="p1">العميل ← المورد</label><div class="cur"><input id="p1" data-p="c_sup" type="number" inputmode="decimal" value="${W.pay.c_sup}">${curSel('data-p="c_sup_cur" aria-label="العملة"',W.pay.c_sup_cur)}</div></div></div><div class="two"><div><label for="p3">تاريخ الدفع</label><input id="p3" data-p="date" type="date" value="${W.pay.date}"></div><div><label for="p4">الحساب المستلِم</label><select id="p4" data-p="source">${opts(lists.sources,W.pay.source,1)}</select></div></div>`}
+  ${W.edit?"":`${sep("دفعات أولية")}<div class="two"><div><label for="p2">العميل ← جو عمرة</label><div class="cur"><input id="p2" data-p="c_jo" type="number" inputmode="decimal" value="${W.pay.c_jo}">${curSel('data-p="c_jo_cur" aria-label="العملة"',W.pay.c_jo_cur)}</div></div><div><label for="p1">العميل ← المورد</label><div class="cur"><input id="p1" data-p="c_sup" type="number" inputmode="decimal" value="${W.pay.c_sup}">${curSel('data-p="c_sup_cur" aria-label="العملة"',W.pay.c_sup_cur)}</div></div></div><div class="two"><div><label for="p3">تاريخ الدفع</label><input id="p3" data-p="date" type="date" value="${W.pay.date}"></div><div><label for="p4">الحساب المستلِم</label><select id="p4" data-p="source">${opts(srcL(W.pay.source),W.pay.source,1)}</select></div></div>`}
   <div class="card" id="rv" style="margin-top:8px"></div></details>`}
 function pv(){const o=W.o,e=$("pv");if(!e)return;const c=calc({...o,status:"جديد",payments:[]}),sar=o.costCur==="SAR"||o.saleCur==="SAR",jp=c.profit>0?n(o.joPct):0;
   $("pv_p").textContent=o.joPct;$("rtrow").hidden=!sar;
@@ -1061,7 +1063,7 @@ function detail(id){const o0=orders.find(x=>x.id===id);if(!o0)return;const o=clo
   ${sep("الدفعات")}<div id="pl">${pays.map((p,i)=>`<div class="row card pay"><span>${PT[p.type]||p.type}${p.bulk?" "+tag("مجمّعة"):""}<br><span class="mu">${dSh(p.date)}${p.source?" · "+esc(p.source):""}${cc(p.cur)==="SAR"?" · سعر "+nf4(n(p.rate)||c.r):""}${p.no?" · إيصال "+esc(p.no):""}</span></span><span class="ac"><b>${am(p.amount,p.cur,conv(p.amount,p.cur,"EGP",n(p.rate)||c.r))}</b>${p.type==="c_jo"?`<button class="ib" data-rc="${i}">🧾 إيصال</button>`:""}${w?`<button class="ib d" data-d="${i}" aria-label="حذف الدفعة">✕</button>`:""}</span></div>`).join("")||'<div class="mu">لا توجد دفعات.</div>'}</div>
   ${w?`<div class="card"><div class="two"><div><label for="p_t">النوع</label><select id="p_t">${Object.keys(PT).filter(k=>can("finW")||k==="c_sup"||k==="c_jo").map(k=>`<option value="${k}">${PT[k]}</option>`).join("")}</select></div><div><label for="p_a">المبلغ</label><div class="cur"><input id="p_a" type="number" inputmode="decimal">${curSel('id="p_c" aria-label="العملة"',"EGP")}</div></div></div>
   <div id="p_rr" ${sar?"":"hidden"}><label for="p_r">سعر الصرف المطبّق</label><input id="p_r" type="number" step="0.0001" value="${c.r}"></div>
-  <div class="two"><div><label for="p_d">التاريخ</label><input type="date" id="p_d" value="${today()}"></div><div><label for="p_s">الحساب</label><select id="p_s">${opts(lists.sources,o.source,1)}</select></div></div>
+  <div class="two"><div><label for="p_d">التاريخ</label><input type="date" id="p_d" value="${today()}"></div><div><label for="p_s">الحساب</label><select id="p_s">${opts(srcL(o.source),o.source,1)}</select></div></div>
   <div class="mu" id="p_h"></div><button class="btn" id="p_add" style="width:100%;margin-top:10px">إضافة دفعة</button></div>`:""}
   ${sep("المرفقات")}<div class="files">${files.map((f,i)=>`<div class="fl">${/^image\//.test(f.type||"")?`<a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(f.name)}"></a>`:`<a class="fi" href="${esc(f.url)}" target="_blank" rel="noopener">📎</a>`}<span>${esc(f.name)}</span>${w&&AS?`<button class="ib d" data-fd="${i}" aria-label="حذف المرفق">✕</button>`:""}</div>`).join("")||'<span class="mu">لا توجد مرفقات.</span>'}</div>
   ${w&&AS?`<label class="btn s up" for="d_up">📎 إرفاق صور التحويلات أو المستندات</label><input type="file" id="d_up" multiple accept="image/*,application/pdf" hidden>`:w?'<div class="mu">رفع المرفقات متاح للمالك والمحررين فقط.</div>':""}

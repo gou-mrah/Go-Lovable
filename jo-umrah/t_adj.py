@@ -83,6 +83,8 @@ async def main():
           const m=x=>syncNewOrder({no:'n',date:'2026-12-01',client:'c',phone:'',service:x.s,supplier:'',marketer:'',sale:10,cost:5,comm:0,net:5,joPct:100,pax:1,status:'جديد',raw:'',paid:0,pay:'',upd:'',desc:x.d||''},'GU-9').supplier;
           return[m({s:'حجز طيران'}),m({s:'حجز قطار الحرمين'}),m({s:'إصدار تأشيرة',d:'تأشيرة المرور (الترانزيت)'}),m({s:'إصدار تأشيرة'})]})()""")
         ok(r==["بوابة حجز طيران","قطار الحرمين الشريفين","عمرو نجيب",""],f"default suppliers by service {r}")
+        r=await ev("""(()=>{lists.sources.push('محفظة اختبار');lists.meta.sources['محفظة اختبار']={cur:'SAR',kind:'pr',off:'1'};const a=srcL().includes('محفظة اختبار'),b=srcL('محفظة اختبار').includes('محفظة اختبار'),c=accounts().some(x=>x.a==='محفظة اختبار');lists.sources.pop();delete lists.meta.sources['محفظة اختبار'];return[a,b,c]})()""")
+        ok(r==[False,True,True],f"inactive account hidden from new choices, kept in treasury {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())

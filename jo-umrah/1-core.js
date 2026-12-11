@@ -118,6 +118,8 @@ const supMeta=s=>((lists.meta.suppliers||{})[s])||{};
 const supFull=s=>{const c=String(supMeta(s).company||"").trim();return c&&c!==s?c+" — "+s:(s||"")};
 const supCur=s=>{const c=supMeta(s).cur;return c?cc(c):""};
 const supBank=s=>{const m=supMeta(s);return[m.bank,m.holder,m.acc].filter(Boolean).join(" · ")};
+/* حساب موقوف (meta.off): يبقى بتاريخه وأرصدته، ويختفي من قوائم الاختيار الجديدة */
+const srcL=v=>{const A=lists.sources.filter(a=>!acMeta(a).off);return v&&!A.includes(v)&&lists.sources.includes(v)?[...A,v]:A};
 const acKind=a=>{const k=acMeta(a).kind;return k==="pr"||k==="co"?k:(/شخصي|الشريك/.test(a||"")?"pr":"co")};
 const acOwner=a=>String(acMeta(a).owner||"").trim()||"صاحب الشركة";
 const acOpen=a=>acKind(a)==="pr"?0:n(acMeta(a).open);

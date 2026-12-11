@@ -4,7 +4,7 @@ function vFin(){const T=[["pos","📊 الموقف المالي"],["tr","🏦 ا
   document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>{F.fin=b.dataset.fn;render()});
   ({pos:fPos,tr:fTreasury,st:fStmt,ex:fExp,bk:fBulk,tf:fTrf,rc:fBank})[F.fin]()}
 function fTreasury(){const A=accounts(),CO=A.filter(x=>acKind(x.a)!=="pr"),PR=A.filter(x=>acKind(x.a)==="pr"),PL=partnerLedger().rows,fx=n(lists.fx.rate),w=can("finW"),tot=CO.reduce((a,x)=>a+x.balE,0),plE=PL.reduce((a,r)=>a+r.balE,0);
-  const accCard=x=>`<div class="card acc" data-ac="${esc(x.a)}"><div class="row"><b>${esc(x.a)}</b>${tag(CUR[x.cur])}</div><div class="big ${x.bal<0?"bad":""}">${fc(x.bal,x.cur)}</div>${x.cur==="SAR"?`<div class="mu">≈ ${fm(x.balE)}</div>`:""}
+  const accCard=x=>`<div class="card acc" data-ac="${esc(x.a)}"><div class="row"><b>${esc(x.a)}</b><span>${acMeta(x.a).off?tag("موقوف","warn")+" ":""}${tag(CUR[x.cur])}</span></div><div class="big ${x.bal<0?"bad":""}">${fc(x.bal,x.cur)}</div>${x.cur==="SAR"?`<div class="mu">≈ ${fm(x.balE)}</div>`:""}
    <div class="row mu"><span>وارد ${nf(x.inP)}</span><span>صادر ${nf(x.outP)}</span><span>${x.cnt} حركة</span></div></div>`;
   $("fin").innerHTML=`<div class="kg">${kpi("رصيد خزينة الشركة",fm(tot),1,"","حسابات الشركة بالجنيه بسعر الصرف الحالي")}${kpi(plE>=0?"عهدة لدى الشريك":"مستحق للشريك",fm(Math.abs(plE)),0,Math.abs(plE)>0.5?"warn":"","صافي حساب الشريك الجاري")}${kpi("مركز الشركة الصافي",fm(tot+plE),2,"","الخزينة + العهدة − المستحق للشريك")}</div>
   <div class="row" style="margin:10px 0"><b>حسابات الشركة</b>${w?'<button class="btn s" id="tfA">🔁 تحويل بين الحسابات</button>':""}</div>
@@ -124,7 +124,7 @@ function expForm(id){const x=id?clone(ST.expenses.find(e=>e.id===id)):{id:"X"+ui
   <div class="two"><div><label for="e_d">التاريخ</label><input id="e_d" type="date" value="${esc(x.date)}"></div><div><label for="e_c">الفئة</label><select id="e_c">${opts(lists.expCats,x.cat)}</select></div></div>
   <label for="e_a">المبلغ</label><div class="cur"><input id="e_a" type="number" inputmode="decimal" value="${esc(x.amount)}">${curSel('id="e_u"',x.cur)}</div>
   <div id="e_rr" ${cc(x.cur)==="SAR"?"":"hidden"}><label for="e_r">سعر الصرف</label><input id="e_r" type="number" step="0.0001" value="${esc(x.rate)}"></div>
-  <label for="e_s">دُفع من حساب</label><select id="e_s">${opts(lists.sources,x.source,1)}</select>
+  <label for="e_s">دُفع من حساب</label><select id="e_s">${opts(srcL(x.source),x.source,1)}</select>
   <label for="e_n">ملاحظات</label><input id="e_n" value="${esc(x.note)}"><button class="btn" id="e_ok" style="width:100%;margin-top:12px">حفظ</button>`);
   $("x").onclick=close;$("e_u").onchange=e=>$("e_rr").hidden=e.target.value!=="SAR";
   $("e_ok").onclick=async()=>{x.date=$("e_d").value||today();x.cat=$("e_c").value;x.amount=n($("e_a").value);x.cur=cc($("e_u").value);x.rate=n($("e_r").value)||n(lists.fx.rate);x.source=$("e_s").value;x.note=$("e_n").value.trim();
@@ -135,7 +135,7 @@ function fTrf(){const L=ST.transfers.filter(t=>inRange(t.date||"")).sort((a,b)=>
   $("fin").innerHTML=`<div class="row" style="margin-bottom:10px"><b>التحويلات بين الحسابات</b>${w?'<button class="btn" id="tfA">＋ تحويل</button>':""}</div>
   ${table([...(w?["إجراءات"]:[]),"التاريخ","من","إلى","المبلغ المحوَّل","المبلغ الواصل","ملاحظات"],L.map(t=>{const r=[t.date,t.from,t.to,fc(t.amount,acCur(t.from)),fc(t.amountTo,acCur(t.to)),t.note||""];return w?[{h:`<button class="ib d" data-td="${t.id}">🗑</button>`,t:""},...r]:r}))}`;
   const a=$("tfA");if(a)a.onclick=()=>trfForm();document.querySelectorAll("[data-td]").forEach(b=>b.onclick=async()=>{const t=ST.transfers.find(x=>x.id===b.dataset.td);if(t&&await ask(`حذف تحويل ${fc(t.amount,acCur(t.from))} من ${t.from} إلى ${t.to}؟`,{danger:1,ok:"حذف"}))del("transfers",t.id,"حذف تحويل من "+t.from+" إلى "+t.to)})}
-function trfForm(pre){pre=pre||{};const S0=lists.sources;const t={id:"T"+uid(),date:today(),from:pre.from||S0[0]||"",to:pre.to||S0[1]||"",amount:"",rate:n(lists.fx.rate),amountTo:"",note:pre.note||""};
+function trfForm(pre){pre=pre||{};const S0=srcL();const t={id:"T"+uid(),date:today(),from:pre.from||S0[0]||"",to:pre.to||S0[1]||"",amount:"",rate:n(lists.fx.rate),amountTo:"",note:pre.note||""};
   open(`<div class="row"><b>تحويل بين الحسابات</b><button class="btn s" id="x">إغلاق</button></div>
   <div class="two"><div><label for="t_f">من حساب</label><select id="t_f">${opts(S0,t.from)}</select></div><div><label for="t_t">إلى حساب</label><select id="t_t">${opts(S0,t.to)}</select></div></div>
   <div class="two"><div><label for="t_a">المبلغ المحوَّل <span id="t_fc"></span></label><input id="t_a" type="number" inputmode="decimal"></div><div id="t_rr"><label for="t_r">سعر الصرف</label><input id="t_r" type="number" step="0.0001" value="${t.rate}"></div></div>
@@ -178,7 +178,7 @@ function bulkForm(){const b={id:"B"+uid(),type:"sup",party:lists.suppliers[0]||"
   <div class="two"><div><label for="b_t">الجهة</label><select id="b_t"><option value="sup">مورد</option><option value="mk">مسوق</option></select></div><div><label for="b_p">الاسم</label><select id="b_p"></select></div></div>
   <label for="b_a">المبلغ</label><div class="cur"><input id="b_a" type="number" inputmode="decimal">${curSel('id="b_c"',"EGP")}</div>
   <div id="b_rr" hidden><label for="b_r">سعر الصرف</label><input id="b_r" type="number" step="0.0001" value="${b.rate}"></div>
-  <div class="two"><div><label for="b_d">التاريخ</label><input id="b_d" type="date" value="${b.date}"></div><div><label for="b_s">من حساب</label><select id="b_s">${opts(lists.sources,"",1)}</select></div></div>
+  <div class="two"><div><label for="b_d">التاريخ</label><input id="b_d" type="date" value="${b.date}"></div><div><label for="b_s">من حساب</label><select id="b_s">${opts(srcL(),"",1)}</select></div></div>
   <label for="b_n">ملاحظات</label><input id="b_n"><div class="card" id="b_pv" style="margin-top:10px"></div><button class="btn" id="b_ok" style="width:100%">تأكيد وتوزيع الدفعة</button>`);
   const fillP=()=>{const t=$("b_t").value,P=t==="sup"?parties("supplier"):parties("marketer");$("b_p").innerHTML=opts(P,P[0]);supC()};
   const supC=()=>{if($("b_t").value==="sup"){const sc=supCur($("b_p").value);if(sc)$("b_c").value=sc}};
