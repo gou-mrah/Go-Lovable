@@ -70,10 +70,10 @@ function vReports(){const own=can("own"),R=own?[["stl","تسويتي"],["me","ك
   if(F.rep==="me"){const s=stmtSpec("marketer",ME.mk);$("main").innerHTML=`<div class="pills">${R.map(r=>`<button data-r="${r[0]}" class="${F.rep===r[0]?"on":""}">${r[1]}</button>`).join("")}</div>
     <div class="row"><b style="font-size:17px">${esc(s.title)}</b><div class="row"><button class="btn g" id="rx">Excel</button><button class="btn" id="rp">PDF</button></div></div>${sep("الرصيد")}<div class="kg">${s.kpis.map(k=>kpi(k[0],k[1],1)).join("")}</div>${sep("الحركات")}${table(s.cols,s.rows)}`;
     $("rx").onclick=()=>xlsx([s],`كشف-حسابي-${today()}.xlsx`);$("rp").onclick=()=>pdf(s,`كشف-حسابي-${today()}.pdf`)}
-  else{const s=report(F.rep,L);
+  else{const s=report(F.rep,L),PRI=["ربح جو عمرة","مستحقات المسوقين (لهم)","إجمالي المبيعات","الربح الكلي","ربح المسوقين (شامل المكافآت)","إجمالي العمولات","المتبقي للمسوقين"],rk=k=>{const i=PRI.indexOf(k[0]);return i<0?99:i};s.kpis=s.kpis.map((k,i)=>[k,i]).sort((a,b)=>rk(a[0])-rk(b[0])||a[1]-b[1]).map(x=>x[0]);
     $("main").innerHTML=`<div class="pills">${R.map(r=>`<button data-r="${r[0]}" class="${F.rep===r[0]?"on":""}">${r[1]}</button>`).join("")}</div>
     <div class="row"><b style="font-size:17px">${esc(s.title)}</b><div class="row"><button class="btn g" id="rx">Excel</button><button class="btn" id="rp">PDF</button>${own?"":'<button class="btn s" id="ra">Excel شامل</button>'}</div></div>
-    ${sep("المؤشرات")}<div class="kg">${s.kpis.map(k=>kpi(k[0],kv(k),0,k[2])).join("")}</div>${sep(s.chart.t)}<div class="card">${bars(s.chart.items)}</div>${sep("التفاصيل")}${table(s.cols,s.rows,s.total)}`;
+    <div class="kg">${s.kpis.slice(0,4).map((k,i)=>kpi(k[0],kv(k),i?0:1,k[2])).join("")}</div>${s.kpis.length>4?`<details class="more"><summary>مؤشرات أخرى (${s.kpis.length-4})</summary><div class="kg">${s.kpis.slice(4).map(k=>kpi(k[0],kv(k),0,k[2])).join("")}</div></details>`:""}${sep(s.chart.t)}<div class="card">${bars(s.chart.items)}</div>${sep("التفاصيل")}${table(s.cols,s.rows,s.total)}`;
     $("rx").onclick=()=>xlsx([s],`${s.name}-${today()}.xlsx`);$("rp").onclick=()=>pdf(s,`${s.name}-${today()}.pdf`,s.cols.length>8);
     const ra=$("ra");if(ra)ra.onclick=()=>xlsx([...["stl","jo","cmp","mk","sup","srv","exp","fx","age","cf","cli"].map(k=>report(k,L)),ordersSpec()],`جو-عمرة-تقارير-شاملة-${today()}.xlsx`)}
   document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{F.rep=b.dataset.r;render()})}
