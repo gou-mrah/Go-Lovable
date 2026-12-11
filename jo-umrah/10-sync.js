@@ -19,7 +19,7 @@ function syncMap(r){const sale=n(r.selling_price),cost=n(r.cost_price),comm=n(r.
     service:SYNC_SV[r.section]||"خدمة أخرى",supplier:sup.name,supNew:sup.isNew&&!!sup.name,comp:String(r.supplier_company||'').trim(),marketer:mk.name,mkNew:mk.isNew&&!!mk.name,
     sale,cost,comm,net,joPct:profit>0?r2(net/profit*100):100,pax:Math.max(1,n(r.adults_count)+n(r.children_count)+n(r.infants_count)),
     status:SYNC_ST[String(r.status).toLowerCase()]||"جديد",raw:String(r.status||""),paid:n(r.amount_paid),pay:String(r.payment_status||""),upd:String(r.updated_at||""),desc:String(r.description||"").trim()}}
-function syncNewOrder(x,id){const note=x.desc+(x.supplier?"":" ⚠️ ملاحظة: المورد غير محدد على المنصة — حدّده من تعديل الطلب"),meta={note};if(!x.supplier)meta.alert="المورد والتكلفة غير محددين";
+function syncNewOrder(x,id){if(!x.supplier){const d=defSup({service:x.service,desc:x.desc});if(d)x={...x,supplier:d,supNew:false}}const note=x.desc+(x.supplier?"":" ⚠️ ملاحظة: المورد غير محدد على المنصة — حدّده من تعديل الطلب"),meta={note};if(!x.supplier)meta.alert="المورد والتكلفة غير محددين";
   const o={id,date:x.date,client:x.client,phone:x.phone,service:x.service,supplier:x.supplier,marketer:x.marketer,sale:x.sale,cost:x.cost,saleCur:"EGP",costCur:"EGP",rate:n(lists.fx.rate),joPct:x.joPct,pax:x.pax,status:x.status,meta,payments:[],travelers:[],files:[],rseq:0,
     plat:{no:x.no,paid:x.paid,status:x.pay,st:x.raw,comm:x.comm,net:x.net,sale:x.sale,cost:x.cost,upd:x.upd}};
   if(x.comm>0)o.mkFix=x.comm;return o}

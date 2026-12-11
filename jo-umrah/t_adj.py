@@ -79,6 +79,10 @@ async def main():
         r=await ev("""(()=>{const o={id:'X',sale:1000,cost:500,mkFix:300,plat:{no:'P',sale:1000,cost:500,comm:200}},x={sale:1000,cost:500,comm:200,joPct:60,pax:1,status:'جديد',raw:'',supplier:'',marketer:''};
           const d=syncDiff(o,x).find(z=>z.k==='comm'),o2={...o,mkFix:200,plat:{...o.plat,comm:200}},d2=syncDiff(o2,{...x,comm:250}).find(z=>z.k==='comm');return[!!d&&d.on,!!d2&&d2.on]})()""")
         ok(r==[False,True],f"sync: local commission edits stay unchecked, untouched ones update {r}")
+        r=await ev("""(()=>{['بوابة حجز طيران','قطار الحرمين الشريفين','عمرو نجيب'].forEach(x=>{if(!lists.suppliers.includes(x))lists.suppliers.push(x)});
+          const m=x=>syncNewOrder({no:'n',date:'2026-12-01',client:'c',phone:'',service:x.s,supplier:'',marketer:'',sale:10,cost:5,comm:0,net:5,joPct:100,pax:1,status:'جديد',raw:'',paid:0,pay:'',upd:'',desc:x.d||''},'GU-9').supplier;
+          return[m({s:'حجز طيران'}),m({s:'حجز قطار الحرمين'}),m({s:'إصدار تأشيرة',d:'تأشيرة المرور (الترانزيت)'}),m({s:'إصدار تأشيرة'})]})()""")
+        ok(r==["بوابة حجز طيران","قطار الحرمين الشريفين","عمرو نجيب",""],f"default suppliers by service {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())

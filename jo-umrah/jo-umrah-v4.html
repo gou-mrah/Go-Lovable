@@ -260,6 +260,9 @@ const acMeta=a=>((lists.meta.sources||{})[a])||{};
 const acCur=a=>acMeta(a).cur?cc(acMeta(a).cur):(/راجحي|ريال|SAR/i.test(a||"")?"SAR":"EGP");
 const svcPctMap=m=>{const o={};String(m||"").split(/[;؛\n]+/).forEach(x=>{const[k,v]=x.split(/[:=]/);if(k&&v!=null&&!isNaN(parseFloat(v)))o[k.trim()]=parseFloat(v)});return o};
 const mkDef=(mk,svc,pax)=>{const m=((lists.meta.marketers||{})[mk])||{},sp=svcPctMap(m.svcPct);let pct=sp[svc]!=null?sp[svc]:(m.pct!=null&&m.pct!==""?n(m.pct):(n(lists.gen.defPct)||65));return{pct,fix:n(m.fixPax)>0?n(m.fixPax)*Math.max(1,n(pax)||1):0}};
+/* المورد الافتراضي حسب الخدمة (قرار المستخدم): كل طيران ← NDC (بوابة حجز طيران)، كل قطار ← قطار الحرمين، تأشيرة الترانزيت ← عمرو نجيب */
+const DEFSUP=[[o=>/ترانزيت|تأشيرة المرور/.test([o.service,o.desc,o.details,(o.meta||{}).note].join(" ")),"عمرو نجيب"],[o=>/طيران/.test(o.service||""),"بوابة حجز طيران"],[o=>/قطار/.test(o.service||""),"قطار الحرمين الشريفين"]];
+const defSup=o=>{const r=DEFSUP.find(([f,s])=>f(o)&&lists.suppliers.includes(s));return r?r[1]:""};
 const supMeta=s=>((lists.meta.suppliers||{})[s])||{};
 const supFull=s=>{const c=String(supMeta(s).company||"").trim();return c&&c!==s?c+" — "+s:(s||"")};
 const supCur=s=>{const c=supMeta(s).cur;return c?cc(c):""};
@@ -1001,7 +1004,7 @@ function applyPkg(){const o=W.o,p=pkgOf(o.pkg);if(!p)return;const room=o.meta.ro
   o.meta.room=o.meta.room||room;const pr=p.prices[room]||{},px=paxOf(o);o.cost=r2(n(pr.c)*px);o.sale=r2(n(pr.s)*px);o.costCur=p.costCur;o.saleCur=p.saleCur;if(p.supplier)o.supplier=p.supplier;
   if(p.days&&!o.meta.days)o.meta.days=p.days;if(!o.meta.title)o.meta.title=p.name}
 function bindW(){const q=s=>document.querySelectorAll("#sheet "+s);
-  q("[data-svc]").forEach(b=>b.onclick=()=>{if(W.o.service!==b.dataset.svc){const tv=W.o.meta[tk(W.o)];W.o.service=b.dataset.svc;if(W.o.marketer&&!W.pctT){const d=mkDef(W.o.marketer,W.o.service,W.o.pax);W.o.joPct=d.pct;if(!W.fixT)W.o.mkFix=d.fix||""}const nt=W.o.meta.note;W.o.meta={};if(nt)W.o.meta.note=nt;if(tv)W.o.meta[tk(W.o)]=tv;W.o.pkg=""}step()});
+  q("[data-svc]").forEach(b=>b.onclick=()=>{if(W.o.service!==b.dataset.svc){const tv=W.o.meta[tk(W.o)];W.o.service=b.dataset.svc;if(!W.o.supplier){const ds=defSup(W.o);if(ds){W.o.supplier=ds;const sc=supCur(ds);if(sc&&!W.ct)W.o.costCur=sc}}if(W.o.marketer&&!W.pctT){const d=mkDef(W.o.marketer,W.o.service,W.o.pax);W.o.joPct=d.pct;if(!W.fixT)W.o.mkFix=d.fix||""}const nt=W.o.meta.note;W.o.meta={};if(nt)W.o.meta.note=nt;if(tv)W.o.meta[tk(W.o)]=tv;W.o.pkg=""}step()});
   {const md=$("more");if(md)md.ontoggle=()=>{W.more=md.open}}
   q("[data-m]").forEach(e=>e.oninput=()=>{W.o.meta[e.dataset.m]=e.value;if(e.dataset.m==="room"&&W.o.pkg){W.o.meta.room=e.value;applyPkg();toast("تم تحديث السعر من الباقة")}});
   q("[data-tr]").forEach(e=>e.oninput=()=>{W.o.travelers=e.value.split("\n").map(s=>s.trim()).filter(Boolean);const pe=$("w_pax");if(W.o.travelers.length>n(W.o.pax)){W.o.pax=W.o.travelers.length;if(pe)pe.value=W.o.pax}});
@@ -1330,7 +1333,7 @@ function syncMap(r){const sale=n(r.selling_price),cost=n(r.cost_price),comm=n(r.
     service:SYNC_SV[r.section]||"خدمة أخرى",supplier:sup.name,supNew:sup.isNew&&!!sup.name,comp:String(r.supplier_company||'').trim(),marketer:mk.name,mkNew:mk.isNew&&!!mk.name,
     sale,cost,comm,net,joPct:profit>0?r2(net/profit*100):100,pax:Math.max(1,n(r.adults_count)+n(r.children_count)+n(r.infants_count)),
     status:SYNC_ST[String(r.status).toLowerCase()]||"جديد",raw:String(r.status||""),paid:n(r.amount_paid),pay:String(r.payment_status||""),upd:String(r.updated_at||""),desc:String(r.description||"").trim()}}
-function syncNewOrder(x,id){const note=x.desc+(x.supplier?"":" ⚠️ ملاحظة: المورد غير محدد على المنصة — حدّده من تعديل الطلب"),meta={note};if(!x.supplier)meta.alert="المورد والتكلفة غير محددين";
+function syncNewOrder(x,id){if(!x.supplier){const d=defSup({service:x.service,desc:x.desc});if(d)x={...x,supplier:d,supNew:false}}const note=x.desc+(x.supplier?"":" ⚠️ ملاحظة: المورد غير محدد على المنصة — حدّده من تعديل الطلب"),meta={note};if(!x.supplier)meta.alert="المورد والتكلفة غير محددين";
   const o={id,date:x.date,client:x.client,phone:x.phone,service:x.service,supplier:x.supplier,marketer:x.marketer,sale:x.sale,cost:x.cost,saleCur:"EGP",costCur:"EGP",rate:n(lists.fx.rate),joPct:x.joPct,pax:x.pax,status:x.status,meta,payments:[],travelers:[],files:[],rseq:0,
     plat:{no:x.no,paid:x.paid,status:x.pay,st:x.raw,comm:x.comm,net:x.net,sale:x.sale,cost:x.cost,upd:x.upd}};
   if(x.comm>0)o.mkFix=x.comm;return o}

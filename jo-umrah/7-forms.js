@@ -69,7 +69,7 @@ function applyPkg(){const o=W.o,p=pkgOf(o.pkg);if(!p)return;const room=o.meta.ro
   o.meta.room=o.meta.room||room;const pr=p.prices[room]||{},px=paxOf(o);o.cost=r2(n(pr.c)*px);o.sale=r2(n(pr.s)*px);o.costCur=p.costCur;o.saleCur=p.saleCur;if(p.supplier)o.supplier=p.supplier;
   if(p.days&&!o.meta.days)o.meta.days=p.days;if(!o.meta.title)o.meta.title=p.name}
 function bindW(){const q=s=>document.querySelectorAll("#sheet "+s);
-  q("[data-svc]").forEach(b=>b.onclick=()=>{if(W.o.service!==b.dataset.svc){const tv=W.o.meta[tk(W.o)];W.o.service=b.dataset.svc;if(W.o.marketer&&!W.pctT){const d=mkDef(W.o.marketer,W.o.service,W.o.pax);W.o.joPct=d.pct;if(!W.fixT)W.o.mkFix=d.fix||""}const nt=W.o.meta.note;W.o.meta={};if(nt)W.o.meta.note=nt;if(tv)W.o.meta[tk(W.o)]=tv;W.o.pkg=""}step()});
+  q("[data-svc]").forEach(b=>b.onclick=()=>{if(W.o.service!==b.dataset.svc){const tv=W.o.meta[tk(W.o)];W.o.service=b.dataset.svc;if(!W.o.supplier){const ds=defSup(W.o);if(ds){W.o.supplier=ds;const sc=supCur(ds);if(sc&&!W.ct)W.o.costCur=sc}}if(W.o.marketer&&!W.pctT){const d=mkDef(W.o.marketer,W.o.service,W.o.pax);W.o.joPct=d.pct;if(!W.fixT)W.o.mkFix=d.fix||""}const nt=W.o.meta.note;W.o.meta={};if(nt)W.o.meta.note=nt;if(tv)W.o.meta[tk(W.o)]=tv;W.o.pkg=""}step()});
   {const md=$("more");if(md)md.ontoggle=()=>{W.more=md.open}}
   q("[data-m]").forEach(e=>e.oninput=()=>{W.o.meta[e.dataset.m]=e.value;if(e.dataset.m==="room"&&W.o.pkg){W.o.meta.room=e.value;applyPkg();toast("تم تحديث السعر من الباقة")}});
   q("[data-tr]").forEach(e=>e.oninput=()=>{W.o.travelers=e.value.split("\n").map(s=>s.trim()).filter(Boolean);const pe=$("w_pax");if(W.o.travelers.length>n(W.o.pax)){W.o.pax=W.o.travelers.length;if(pe)pe.value=W.o.pax}});

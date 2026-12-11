@@ -111,6 +111,9 @@ const acMeta=a=>((lists.meta.sources||{})[a])||{};
 const acCur=a=>acMeta(a).cur?cc(acMeta(a).cur):(/راجحي|ريال|SAR/i.test(a||"")?"SAR":"EGP");
 const svcPctMap=m=>{const o={};String(m||"").split(/[;؛\n]+/).forEach(x=>{const[k,v]=x.split(/[:=]/);if(k&&v!=null&&!isNaN(parseFloat(v)))o[k.trim()]=parseFloat(v)});return o};
 const mkDef=(mk,svc,pax)=>{const m=((lists.meta.marketers||{})[mk])||{},sp=svcPctMap(m.svcPct);let pct=sp[svc]!=null?sp[svc]:(m.pct!=null&&m.pct!==""?n(m.pct):(n(lists.gen.defPct)||65));return{pct,fix:n(m.fixPax)>0?n(m.fixPax)*Math.max(1,n(pax)||1):0}};
+/* المورد الافتراضي حسب الخدمة (قرار المستخدم): كل طيران ← NDC (بوابة حجز طيران)، كل قطار ← قطار الحرمين، تأشيرة الترانزيت ← عمرو نجيب */
+const DEFSUP=[[o=>/ترانزيت|تأشيرة المرور/.test([o.service,o.desc,o.details,(o.meta||{}).note].join(" ")),"عمرو نجيب"],[o=>/طيران/.test(o.service||""),"بوابة حجز طيران"],[o=>/قطار/.test(o.service||""),"قطار الحرمين الشريفين"]];
+const defSup=o=>{const r=DEFSUP.find(([f,s])=>f(o)&&lists.suppliers.includes(s));return r?r[1]:""};
 const supMeta=s=>((lists.meta.suppliers||{})[s])||{};
 const supFull=s=>{const c=String(supMeta(s).company||"").trim();return c&&c!==s?c+" — "+s:(s||"")};
 const supCur=s=>{const c=supMeta(s).cur;return c?cc(c):""};
