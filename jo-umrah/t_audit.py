@@ -17,7 +17,7 @@ async def rt(route):
         if "cdnjs" in u and k in u and os.path.exists(v): return await route.fulfill(path=v,content_type="application/javascript")
     if "fonts.g" in u or "cdnjs" in u: return await route.abort()
     await route.continue_()
-SETUP=r"""(async()=>{window.ask=async()=>true;
+SETUP=r"""(async()=>{window.ask=async()=>true;F.from='';F.to='';
  lists.meta.sources['حساب شخصي']={kind:'pr',cur:'SAR',owner:'نور'};lists.meta.sources['حساب توعية CIB']={open:100000};
  window.B={status:'مؤكد',service:'برنامج عمرة',supplier:'رواد البيت',marketer:'سارة دنيور',joPct:65,pax:1,meta:{},date:'2026-11-14',rate:14.26,saleCur:'EGP',costCur:'EGP',payments:[]};
  window.ext=async o=>{await db.collection('orders').doc(o.id).set(o);await new Promise(r=>setTimeout(r,30))};})()"""

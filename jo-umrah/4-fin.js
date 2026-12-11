@@ -1,8 +1,8 @@
 /* ---------- finance ---------- */
-function vFin(){const T=[["tr","🏦 الخزينة"],["st","📒 كشوف الحساب"],["ex","🧾 المصروفات"],["bk","💸 دفعات مجمّعة"],["tf","🔁 التحويلات"],["rc","🏦 كشف البنك"]];
+function vFin(){const T=[["pos","📊 الموقف المالي"],["tr","🏦 الخزينة"],["st","📒 كشوف الحساب"],["ex","🧾 المصروفات"],["bk","💸 دفعات مجمّعة"],["tf","🔁 التحويلات"],["rc","🏦 كشف البنك"]];
   $("main").innerHTML=`<div class="pills">${T.map(t=>`<button data-fn="${t[0]}" class="${F.fin===t[0]?"on":""}">${t[1]}</button>`).join("")}</div><div id="fin"></div>`;
   document.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>{F.fin=b.dataset.fn;render()});
-  ({tr:fTreasury,st:fStmt,ex:fExp,bk:fBulk,tf:fTrf,rc:fBank})[F.fin]()}
+  ({pos:fPos,tr:fTreasury,st:fStmt,ex:fExp,bk:fBulk,tf:fTrf,rc:fBank})[F.fin]()}
 function fTreasury(){const A=accounts(),CO=A.filter(x=>acKind(x.a)!=="pr"),PR=A.filter(x=>acKind(x.a)==="pr"),PL=partnerLedger().rows,fx=n(lists.fx.rate),w=can("finW"),tot=CO.reduce((a,x)=>a+x.balE,0),plE=PL.reduce((a,r)=>a+r.balE,0);
   const accCard=x=>`<div class="card acc" data-ac="${esc(x.a)}"><div class="row"><b>${esc(x.a)}</b>${tag(CUR[x.cur])}</div><div class="big ${x.bal<0?"bad":""}">${fc(x.bal,x.cur)}</div>${x.cur==="SAR"?`<div class="mu">≈ ${fm(x.balE)}</div>`:""}
    <div class="row mu"><span>وارد ${nf(x.inP)}</span><span>صادر ${nf(x.outP)}</span><span>${x.cnt} حركة</span></div></div>`;

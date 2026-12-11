@@ -16,7 +16,7 @@ async def rt(route):
         if "cdnjs" in u and k in u and os.path.exists(v): return await route.fulfill(path=v,content_type="application/javascript")
     if "fonts.g" in u or "cdnjs" in u: return await route.abort()
     await route.continue_()
-SETUP=r"""(async()=>{window.ask=async()=>true;
+SETUP=r"""(async()=>{window.ask=async()=>true;F.from='';F.to='';
  lists.meta.sources['حساب شخصي']={kind:'pr',cur:'SAR',owner:'نور'};lists.meta.sources['حساب توعية CIB']={open:100000};
  window.B={status:'مؤكد',service:'برنامج عمرة',supplier:'رواد البيت',marketer:'سارة دنيور',joPct:65,pax:1,meta:{},date:'2026-11-14',rate:14.26,saleCur:'EGP',costCur:'EGP',payments:[]};
  window.ext=async o=>{await db.collection('orders').doc(o.id).set(o);await new Promise(r=>setTimeout(r,30))};})()"""
@@ -63,15 +63,15 @@ async def main():
         r=await ev("""(async()=>{window.ask=async()=>true;await save({...B,id:'GU-0201',client:'ق',marketer:'كريمة',joPct:50,mkFix:450,sale:45000,cost:33500});
           await put('quests',{id:'q01',n:1,xp:20,title:'t',order:'GU-0201',paper:{p:1500,j:1050,m:450},check:{type:'order'},fixes:[{label:'x',patch:{cost:43500}}]});
           await put('quests',{id:'q02',n:2,xp:10,title:'i',info:'ok'});await new Promise(r=>setTimeout(r,50));F.tab='d';renderNow();
-          const a=qStats();qOpen();document.querySelector('[data-qf="q01"]').click();await new Promise(r=>setTimeout(r,500));
+          const a=qStats(),ban=[...document.querySelectorAll('[data-ai]')].some(e=>e.textContent.includes('مهام المطابقة'));qOpen();document.querySelector('[data-qf="q01"]').click();await new Promise(r=>setTimeout(r,500));
           document.querySelector('[data-qi="q02"]').click();await new Promise(r=>setTimeout(r,500));const b=qStats();
-          return[!!document.getElementById('qban'),a.left,b.left,b.xp,C(orders.find(o=>o.id==='GU-0201')).profit,!!document.querySelector('.qwin')]})()""")
+          return[ban,a.left,b.left,b.xp,C(orders.find(o=>o.id==='GU-0201')).profit,!!document.querySelector('.qwin')]})()""")
         ok(r==[True,2,0,30,1500,True],f"quests: fix solves, progress and XP update {r}")
         # pending: order without supplier is out of every calculation until its supplier is set
         r=await ev("""(async()=>{F.from='';F.to='';const s0=S(filt()).sale,a0=accounts().find(a=>a.a==='حساب توعية CIB').bal;
           await save({...B,id:'GU-0301',client:'م',supplier:'',sale:9000,cost:0,payments:[{type:'c_jo',amount:2000,cur:'EGP',date:'2026-11-20',source:'حساب توعية CIB'}]});
           const s1=S(filt()).sale,a1=accounts().find(a=>a.a==='حساب توعية CIB').bal,inStl=report('stl',filt()).rows.some(r=>r._id==='GU-0301');
-          F.tab='d';renderNow();const banner=!!document.getElementById('pendc');F.tab='o';F.st=PN;renderNow();const listed=curOrders().map(o=>o.id);
+          F.tab='d';renderNow();const banner=[...document.querySelectorAll('[data-ai]')].some(e=>e.textContent.includes('معلق'));F.tab='o';F.st=PN;renderNow();const listed=curOrders().map(o=>o.id);
           const o=clone(orders.find(o=>o.id==='GU-0301'));o.supplier='رواد البيت';o.cost=7000;await save(o);const s2=S(filt()).sale;F.st='';
           return[s1-s0,a1-a0,inStl,banner,listed,s2-s0]})()""")
         ok(r==[0,2000,False,True,["GU-0301"],9000],f"pending order excluded until supplier set; cash still counted {r}")

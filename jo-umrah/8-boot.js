@@ -4,12 +4,15 @@ $("add").onclick=()=>form();
 $("m").onclick=e=>{if(e.target.id==="m")close()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("dlg").classList.contains("on"))return;if($("m").classList.contains("on"))close()}});
 const setRange=(a,b)=>{F.from=a;F.to=b;$("fFrom").value=a;$("fTo").value=b;render()};
-$("fFrom").onchange=e=>{F.from=e.target.value;$("fQk").value="";render()};$("fTo").onchange=e=>{F.to=e.target.value;$("fQk").value="";render()};
+const showD=on=>document.querySelectorAll("#fbar .fd").forEach(e=>e.hidden=!on),saveP=v=>{try{localStorage.setItem("jp",v)}catch(e){}};
+$("fFrom").onchange=e=>{F.from=e.target.value;$("fQk").value="c";saveP("");render()};$("fTo").onchange=e=>{F.to=e.target.value;$("fQk").value="c";saveP("");render()};
 $("fQ").oninput=e=>{F.q=e.target.value;render()};
-$("fQk").onchange=e=>{const v=e.target.value,t=today(),m=t.slice(0,7);
+$("fQk").onchange=e=>{const v=e.target.value,t=today(),m=t.slice(0,7);if(v==="c"){showD(1);return}showD(0);saveP(v);
   if(v==="m")setRange(m+"-01",t);else if(v==="pm"){const p=addM(m,-1);setRange(p+"-01",m+"-01"<=t?new Date(Date.parse(m+"-01T00:00:00")-864e5).toISOString().slice(0,10):t)}
   else if(v==="y")setRange(t.slice(0,4)+"-01-01",t);else if(v==="30")setRange(new Date(Date.parse(t+"T00:00:00")-29*864e5).toISOString().slice(0,10),t);else setRange("","")};
-$("fClr").onclick=()=>{F.q="";$("fQ").value="";$("fQk").value="";setRange("","")};
+$("fClr").onclick=()=>{F.q="";$("fQ").value="";$("fQk").value="";showD(0);saveP("");setRange("","")};
+/* الفترة الافتراضية: آخر اختيار، وإلا «هذا الشهر» */
+{let v="m";try{const s=localStorage.getItem("jp");if(s!==null)v=s}catch(e){}$("fQk").value=v;if(v)$("fQk").onchange({target:$("fQk")})}
 try{const t=localStorage.getItem("jt");if(t)applyTheme(t)}catch(e){}
 
 /* ---------- boot ---------- */

@@ -43,7 +43,7 @@ const UNK="— غير محدد —";
 let orders=[],lists=clone(DEF),ST={expenses:[],transfers:[],bulk:[],trash:[],bank:[],adj:[],quests:[]},LOGS=[],PEOPLE=[],ROLES={u:{}},db=null,U=null,AS=null,NAMES={};
 const ME={id:null,owner:false,edit:false,mk:""};
 let ready=false,rq=0,CC=new WeakMap();
-const F={from:"",to:"",q:"",view:"table",st:"",rep:"stl",tab:"d",fin:"tr",stK:"client",stP:"",ss:"gen"};
+const F={from:"",to:"",q:"",view:"table",st:"",rep:"stl",tab:"d",fin:"pos",stK:"client",stP:"",ss:"gen"};
 
 function mergeLists(d){d=clone(d||{});const o={...clone(DEF),...d};o.gen={...DEF.gen,...(d.gen||{})};o.fx={...DEF.fx,...(d.fx||{})};
   o.meta={};["services","suppliers","marketers","sources"].forEach(k=>o.meta[k]={...(((d.meta||{})[k])||{})});
