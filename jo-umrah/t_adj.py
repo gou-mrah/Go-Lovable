@@ -91,6 +91,11 @@ async def main():
           const P=[payMap({id:1,no:'PX',amount:3000,cur:'EGP',d:'2026-11-10',m:'bank_egp',t:'platform'},'op'),payMap({id:2,no:'PX',amount:5000,cur:'EGP',d:'2026-11-13',m:'bank_egp',t:'platform'},'op'),payMap({id:3,no:'PX',amount:2000,cur:'EGP',d:'2026-10-20',m:'cash',t:'platform'},'op'),payMap({id:9,no:'PX',amount:8000,cur:'EGP',d:'2026-11-14',m:'bank_transfer'},'sp')];
           const R=payPlan(P),ps=R.plan[0].pays;return[R.add,R.adopt,R.link,R.pre,ps.find(p=>p.pid==='op2').source,ps.find(p=>p.pid==='sp9').bk,ps.length,ps.find(p=>p.id==='a').pid]})()""")
         ok(r==[3,1,2,1,"حساب توعية CIB","L2#0",4,"op1"],f"platform receipts: parts, adopt, bank auto-link, pre-live {r}")
+        r=await ev("""(async()=>{F.from='';F.to='';const T=S(filt()),n0=joNet(T),a0=accounts().find(a=>a.a==='حساب توعية CIB').bal;
+          await put('expenses',{id:'XD1',date:'2026-11-29',cat:'مسحوبات شادي الشخصية',amount:300,cur:'EGP',rate:1,source:'حساب توعية CIB',note:'Trendyol'});
+          await put('expenses',{id:'XD2',date:'2026-11-30',cat:'اشتراكات إدارية',amount:100,cur:'EGP',rate:1,source:'حساب توعية CIB',note:'GoDaddy'});await new Promise(r=>setTimeout(r,60));
+          return[Math.round(n0-joNet(S(filt()))),Math.round(a0-accounts().find(a=>a.a==='حساب توعية CIB').bal),DRWF().length]})()""")
+        ok(r==[100,400,1],f"partner drawings leave cash but not profit; admin subscriptions reduce profit {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())
