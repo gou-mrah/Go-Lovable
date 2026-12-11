@@ -85,6 +85,12 @@ async def main():
         ok(r==["بوابة حجز طيران","قطار الحرمين الشريفين","عمرو نجيب",""],f"default suppliers by service {r}")
         r=await ev("""(()=>{lists.sources.push('محفظة اختبار');lists.meta.sources['محفظة اختبار']={cur:'SAR',kind:'pr',off:'1'};const a=srcL().includes('محفظة اختبار'),b=srcL('محفظة اختبار').includes('محفظة اختبار'),c=accounts().some(x=>x.a==='محفظة اختبار');lists.sources.pop();delete lists.meta.sources['محفظة اختبار'];return[a,b,c]})()""")
         ok(r==[False,True,True],f"inactive account hidden from new choices, kept in treasury {r}")
+        # platform receipts: parts become separate payments, matching bank line gives the account, existing payment is adopted
+        r=await ev("""(async()=>{await save({...B,id:'GU-0401',client:'ر',sale:10000,cost:8000,plat:{no:'PX'},payments:[{id:'a',type:'c_jo',amount:3000,cur:'EGP',date:'2026-11-10',source:'حساب توعية CIB'}]});
+          await put('bank',{id:'bTEST_2026-11',acct:'حساب توعية CIB',m:'2026-11',lines:[{k:'L1#0',d:'2026-11-12',a:5000,desc:'حوالة'},{k:'L2#0',d:'2026-11-14',a:-8000,desc:'تحويل للمورد'}]});await new Promise(r=>setTimeout(r,50));
+          const P=[payMap({id:1,no:'PX',amount:3000,cur:'EGP',d:'2026-11-10',m:'bank_egp',t:'platform'},'op'),payMap({id:2,no:'PX',amount:5000,cur:'EGP',d:'2026-11-13',m:'bank_egp',t:'platform'},'op'),payMap({id:3,no:'PX',amount:2000,cur:'EGP',d:'2026-10-20',m:'cash',t:'platform'},'op'),payMap({id:9,no:'PX',amount:8000,cur:'EGP',d:'2026-11-14',m:'bank_transfer'},'sp')];
+          const R=payPlan(P),ps=R.plan[0].pays;return[R.add,R.adopt,R.link,R.pre,ps.find(p=>p.pid==='op2').source,ps.find(p=>p.pid==='sp9').bk,ps.length,ps.find(p=>p.id==='a').pid]})()""")
+        ok(r==[3,1,2,1,"حساب توعية CIB","L2#0",4,"op1"],f"platform receipts: parts, adopt, bank auto-link, pre-live {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())

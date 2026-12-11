@@ -77,7 +77,7 @@ function calc(o){const r=rt(o),pay=o.payments||[],pr=p=>n(p.rate)||r,sc=cc(o.sal
   const cs=sum(["c_sup"],E),cj=sum(["c_jo"],E),js=sum(["jo_sup"],E),jm=sum(["jo_mk"],E),jcl=sum(["jo_cli"],E),sjo=sum(["sup_jo"],E),scl=sum(["sup_cli"],E);
   const cliNat=sum(["c_sup","c_jo"],p=>N(p,sc))-sum(["jo_cli","sup_cli"],p=>N(p,sc));
   const supNat=sum(["c_sup","jo_sup"],p=>N(p,kc))-sum(["sup_jo","sup_cli"],p=>N(p,kc));
-  const H=hist(o)&&!pay.length,debtNat=H?0:saleN-cliNat,supDueNat=H?0:costN-supNat,at=(p,c)=>conv(N(p,c),c,"EGP",r);
+  const H=hist(o)&&!pay.some(p=>!p.pid),debtNat=H?0:saleN-cliNat,supDueNat=H?0:costN-supNat,at=(p,c)=>conv(N(p,c),c,"EGP",r);
   const cliE=cs+cj-jcl-scl,fr=(lists.gen.commOn==="collect"&&!cx)?(saleE>0?Math.min(1,Math.max(0,cliE/saleE)):0):1,mkE=mk*fr;
   let fxd=0;pay.forEach(p=>{if(p.type==="c_sup"||p.type==="jo_sup")fxd+=at(p,kc)-E(p);if(p.type==="c_sup"||p.type==="c_jo")fxd+=E(p)-at(p,sc)});
   return{r,sc,kc,saleN,costN,costE,saleE,profit,jo,mk,cs,cj,js,jm,jcl,sjo,scl,cliPaid:H?saleE:cs+cj-jcl-scl,hist:H,debtNat,supDueNat,
@@ -125,7 +125,7 @@ const acOwner=a=>String(acMeta(a).owner||"").trim()||"صاحب الشركة";
 const acOpen=a=>acKind(a)==="pr"?0:n(acMeta(a).open);
 function moves(){const m=[],fx=n(lists.fx.rate);
   const add=(a,d,amt,cur,rate,desc,ref,kind,t,o,w)=>{a=a||UNK;const r=n(rate)||fx;m.push({a,d:d||"",v:conv(amt,cur,acCur(a),r),e:conv(amt,cur,"EGP",r),desc,ref:ref||"",kind,t,o,w})};
-  orders.forEach(o=>(o.payments||[]).forEach(p=>{const s=CASH[p.type];if(s)add(p.source,p.date,s*n(p.amount),p.cur,n(p.rate)||rt(o),PT[p.type]+" · "+(o.client||""),o.id,"pay")}));
+  orders.forEach(o=>(o.payments||[]).forEach(p=>{const s=CASH[p.type];if(s&&!p.pre)add(p.source,p.date,s*n(p.amount),p.cur,n(p.rate)||rt(o),PT[p.type]+" · "+(o.client||""),o.id,"pay")}));
   ST.expenses.forEach(x=>add(x.source,x.date,-n(x.amount),x.cur,x.rate,"مصروف: "+x.cat+(x.note?" — "+x.note:""),"","exp"));
   ST.bulk.forEach(b=>{const cr=n(b.credit);if(cr>0.004)add(b.source,b.date,-cr,b.cur,b.rate,"دفعة مقدّمة غير مخصصة لـ "+(b.party||""),b.id,"bulk")});
   ST.transfers.forEach(t=>{add(t.from,t.date,-n(t.amount),acCur(t.from),1,"تحويل إلى "+t.to+(t.note?" — "+t.note:""),t.id,"tf",t,t.to,n(t.amountTo));add(t.to,t.date,n(t.amountTo),acCur(t.to),1,"تحويل من "+t.from+(t.note?" — "+t.note:""),t.id,"tf",t,t.from,n(t.amount))});

@@ -18,7 +18,7 @@ const ownAccts=()=>lists.sources.filter(a=>a!=="حساب المورد");
 
 /* --- العناصر المسجلة أصلًا في النظام (لمنع التكرار) --- */
 function bkEntries(acct){const cu=acCur(acct),E=[],used=new Set(bkLines().map(l=>l.lk&&l.lk.key).filter(Boolean));
-  orders.forEach(o=>(o.payments||[]).forEach((p,i)=>{if(p.source!==acct||p.bk||p.bulk||!CASH[p.type])return;const v=conv(n(p.amount),cc(p.cur),cu,n(p.rate)||rt(o))*CASH[p.type];E.push({t:"pay",oid:o.id,i,v,d:p.date,lab:`${PT[p.type]} · ${o.id} · ${o.client}`})}));
+  orders.forEach(o=>(o.payments||[]).forEach((p,i)=>{if((p.source||"")!==acct&&!(!p.source&&cc(p.cur)===cu)||p.bk||p.bulk||p.pre||!CASH[p.type])return;const v=conv(n(p.amount),cc(p.cur),cu,n(p.rate)||rt(o))*CASH[p.type];E.push({t:"pay",oid:o.id,i,v,d:p.date,lab:`${PT[p.type]} · ${o.id} · ${o.client}`})}));
   ST.bulk.forEach(b=>{if(b.source!==acct||b.bk)return;E.push({t:"bulk",id:b.id,v:-conv(n(b.amount),cc(b.cur),cu,n(b.rate)||1),d:b.date,lab:`دفعة مجمّعة ${b.type==="sup"?"لمورد":"لمسوق"} ${b.party}`})});
   ST.expenses.forEach(x=>{if(x.source!==acct||x.bk)return;E.push({t:"exp",id:x.id,v:-conv(n(x.amount),cc(x.cur),cu,n(x.rate)||1),d:x.date,lab:`مصروف ${x.cat}`})});
   ST.transfers.forEach(t=>{if(t.from===acct&&!t.bkF)E.push({t:"trf",id:t.id,side:"F",v:-n(t.amount),d:t.date,lab:`تحويل إلى ${t.to}`});if(t.to===acct&&!t.bkT)E.push({t:"trf",id:t.id,side:"T",v:n(t.amountTo),d:t.date,lab:`تحويل من ${t.from}`})});
@@ -72,7 +72,7 @@ function bkLearn(l,kind,name){const ws=bkWords(l.desc);if(!ws.length||!name)retu
 async function bkApply(l,s,opt){opt=opt||{};const cu=acCur(l.acct),amt=Math.abs(l.a),note="من كشف البنك — "+(l.desc||"").slice(0,60);
   try{
   if(s.k==="ex"){const e=s.e;
-    if(e.t==="pay"){const o=clone(orders.find(x=>x.id===e.oid));o.payments[e.i].bk=l.k;logE(o,"ربط بكشف البنك");if(!await save(o))return false}
+    if(e.t==="pay"){const o=clone(orders.find(x=>x.id===e.oid));o.payments[e.i].bk=l.k;if(!o.payments[e.i].source)o.payments[e.i].source=l.acct;logE(o,"ربط بكشف البنك");if(!await save(o))return false}
     else if(e.t==="bulk"){const b=clone(ST.bulk.find(x=>x.id===e.id));b.bk=l.k;if(!await put("bulk",b))return false}
     else if(e.t==="exp"){const x=clone(ST.expenses.find(y=>y.id===e.id));x.bk=l.k;if(!await put("expenses",x))return false}
     else if(e.t==="trf"){const t=clone(ST.transfers.find(y=>y.id===e.id));t["bk"+e.side]=l.k;if(!await put("transfers",t))return false}
