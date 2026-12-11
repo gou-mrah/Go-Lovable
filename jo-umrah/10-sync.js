@@ -26,7 +26,7 @@ function syncNewOrder(x,id){const note=x.desc+(x.supplier?"":" ⚠️ ملاحظ
 function syncDiff(o,x){const d=[],add=(k,l,a,b,on)=>{if(String(a)!==String(b))d.push({k,l,a,b,on})};
   const pl=o.plat||{},kept=(k)=>pl[k]==null||r2(n(pl[k]))===r2(n(o[k]));/* unchecked if edited locally since last sync */
   add("sale","سعر البيع",r2(n(o.sale)),r2(x.sale),kept("sale"));add("cost","التكلفة",r2(n(o.cost)),r2(x.cost),kept("cost"));
-  add("comm","عمولة المسوق",r2(n(o.mkFix)),r2(x.comm),1);
+  add("comm","عمولة المسوق",r2(n(o.mkFix)),r2(x.comm),pl.comm==null||r2(n(pl.comm))===r2(n(o.mkFix)));/* عمولة عُدّلت محليًا (مثل تصحيح مطابقة) لا تُستبدل تلقائيًا */
   if(o.plat&&o.plat.st!=null&&o.plat.st!==x.raw)add("status","الحالة",o.status||"جديد",x.status,1);
   add("supplier","المورد",o.supplier||"",x.supplier||"",!o.supplier&&!!x.supplier);
   add("marketer","المسوق",o.marketer||"",x.marketer||"",!o.marketer&&!!x.marketer);

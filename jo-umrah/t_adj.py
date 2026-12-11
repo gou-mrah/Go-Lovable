@@ -75,6 +75,10 @@ async def main():
           const o=clone(orders.find(o=>o.id==='GU-0301'));o.supplier='رواد البيت';o.cost=7000;await save(o);const s2=S(filt()).sale;F.st='';
           return[s1-s0,a1-a0,inStl,banner,listed,s2-s0]})()""")
         ok(r==[0,2000,False,True,["GU-0301"],9000],f"pending order excluded until supplier set; cash still counted {r}")
+        # sync must not auto-revert a locally corrected commission
+        r=await ev("""(()=>{const o={id:'X',sale:1000,cost:500,mkFix:300,plat:{no:'P',sale:1000,cost:500,comm:200}},x={sale:1000,cost:500,comm:200,joPct:60,pax:1,status:'جديد',raw:'',supplier:'',marketer:''};
+          const d=syncDiff(o,x).find(z=>z.k==='comm'),o2={...o,mkFix:200,plat:{...o.plat,comm:200}},d2=syncDiff(o2,{...x,comm:250}).find(z=>z.k==='comm');return[!!d&&d.on,!!d2&&d2.on]})()""")
+        ok(r==[False,True],f"sync: local commission edits stay unchecked, untouched ones update {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())
