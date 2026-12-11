@@ -20,7 +20,7 @@ function report(k,list){const T=S(list),EX=EXPF(),ex=EX.reduce((a,x)=>a+expE(x),
     const ms=[...new Set([...g.map(x=>x.k),...Object.keys(exm),...sfMonths()])].sort(),gm=Object.fromEntries(g.map(x=>[x.k,x])),Z=S([]);
     const AJ=adjSum(),rows=ms.map(m=>{const x=gm[m]||Z,e=exm[m]||0,f=x.fxd+sf(m),a=adjSum(undefined,m);return[mAr(m),x.n,x.sale,x.cost,x.profit,x.jo,x.mk,a,f,e,x.jo+f-e-a]});
     return{name:"تقرير جو عمرة",title:"تقرير أداء جو عمرة",
-    kpis:[K("إجمالي المبيعات",T.sale),K("إجمالي التكلفة",T.cost),K("الربح الكلي",T.profit),K("هامش الربح",pct(T.profit,T.sale)),K("ربح جو عمرة",T.jo+T.fxd+sf()-ex-AJ,T.jo+T.fxd+sf()-ex-AJ<0?"bad":"ok"),K("ربح المسوقين (شامل المكافآت)",T.mk+AJ),...(DRWF().length?[K("مسحوبات شادي الشخصية",DRWF().reduce((a,x)=>a+expE(x),0),"warn")]:[]),K("مديونيات العملاء",T.debt,"bad"),K("مستحق للموردين",T.supDue,"bad"),K("المعتمرون",T.pax,"",1)],
+    kpis:[K("إجمالي المبيعات",T.sale),K("إجمالي التكلفة",T.cost),K("الربح الكلي",T.profit),K("هامش الربح",pct(T.profit,T.sale)),K("ربح جو عمرة",T.jo+T.fxd+sf()-ex-AJ,T.jo+T.fxd+sf()-ex-AJ<0?"bad":"ok"),K("ربح المسوقين (شامل المكافآت)",T.mk+AJ),...(DRWF().length?[K("مسحوبات "+OWNER()+" الشخصية",drawSum(),"warn"),K("المتبقي لـ"+OWNER()+" بعد مسحوباته",T.jo+T.fxd+sf()-ex-AJ-drawSum())]:[]),K("مديونيات العملاء",T.debt,"bad"),K("مستحق للموردين",T.supDue,"bad"),K("المعتمرون",T.pax,"",1)],
     chart:{t:"ربح جو عمرة شهريًا (ج.م)",items:rows.map(r=>({l:r[0],v:r[10]}))},
     cols:["الشهر","الطلبات","المبيعات","التكلفة","الربح الكلي","حصة جو عمرة من الطلبات","ربح المسوقين","مكافآت المسوقين","فروق العملة","المصروفات","ربح جو عمرة"],rows,
     total:["الإجمالي",T.n,T.sale,T.cost,T.profit,T.jo,T.mk,AJ,T.fxd+sf(),ex,T.jo+T.fxd+sf()-ex-AJ]}}

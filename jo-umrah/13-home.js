@@ -21,7 +21,7 @@ function vDash(){const own=can("own"),L=filt(),T=S(L),A=actItems(),pp=prevPer();
     ${n(m.target)?`<div class="card"><div class="row"><span>🎯 هدف هذا الشهر</span><b>${pct(ms,n(m.target))}</b></div>${prog(ms,n(m.target))}<div class="mu">${fm(ms)} من ${fm(m.target)}</div></div>`:""}`}
   else{const net=joNet(T),pv=pp?inPer(pp[0],pp[1],()=>joNet(S(filt()))):null,ch=pv!=null&&Math.abs(pv)>0.5?(net-pv)/Math.abs(pv)*100:null;
     h+=`<div class="hero"><small>ربح جو عمرة — ${esc(perTxt())}</small><b>${fr(net)}</b>${ch!=null?`<span class="hch ${ch>=0?"up":"dn"}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(0)}% عن ${esc(pp[2])}</span>`:""}
-     <div class="hsub"><span>مبيعات ${fr(T.sale)}</span><span>${T.n} طلب · ${T.pax} معتمر</span><span>المسوقون ${fr(T.mk+adjSum())}</span></div></div>`;
+     <div class="hsub"><span>مبيعات ${fr(T.sale)}</span><span>${T.n} طلب · ${T.pax} معتمر</span><span>المسوقون ${fr(T.mk+adjSum())}</span>${Math.abs(drawSum())>0.5?`<span>مسحوبات ${esc(OWNER())} ${fr(drawSum())} · المتبقي له ${fr(net-drawSum())}</span>`:""}</div></div>`;
     if(can("fin")){const acc=coAccounts().reduce((a,x)=>a+x.balE,0),D=S(VO().filter(LIVE));
       h+=`<div class="tiles">${tile("خزينة الشركة",fr(acc),acc<0?"bad":"","t_acc")}${tile("على العملاء",fr(D.debt),D.debt>0.5?"warn":"ok","t_debt","كل الفترات")}${tile("للموردين",fr(D.supDue),D.supDue>0.5?"bad":"ok","t_sup","كل الفترات")}</div>`}}
   if(A.length)h+=`<div class="card act"><b class="acth">يحتاج إجراء</b>${A.map((a,i)=>`<div class="ai ${a[3]}" data-ai="${i}"><span>${a[0]}</span><span>${a[1]}</span><span class="mu">←</span></div>`).join("")}</div>`;
