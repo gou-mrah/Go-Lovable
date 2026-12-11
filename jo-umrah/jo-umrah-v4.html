@@ -570,6 +570,8 @@ function stmtRows(k,p){const R=[];
     ST.adj.filter(x=>x.mk===p).forEach(x=>R.push({d:x.date,desc:(n(x.amount)>=0?"مكافأة":"خصم")+(x.note?" — "+x.note:""),ref:x.id,a:n(x.amount),b:0,cur:"EGP"}));
     ST.bulk.filter(b=>b.type==="mk"&&b.party===p&&n(b.credit)>0).forEach(b=>R.push({d:b.date,desc:"دفعة على الحساب غير مخصصة",ref:b.id,a:0,b:conv(b.credit,b.cur,"EGP",n(b.rate)||n(lists.fx.rate)),cur:"EGP"}))}
   if(k==="acct"){const cur=acCur(p);moves().filter(x=>x.a===p).forEach(x=>R.push({d:x.d,desc:x.desc,ref:x.ref,a:x.v>0?x.v:0,b:x.v<0?-x.v:0,cur}))}
+  /* الطلب التاريخي (قبل بدء التشغيل) مسدد خارج النظام: سطر مقابل يصفّر أثره في الكشف */
+  if(k!=="acct"){const H=new Set(orders.filter(o=>C(o).hist).map(o=>o.id)),add=[];R.forEach(x=>{if(H.has(x.ref)&&x.a>0.004)add.push({d:x.d,desc:"مسدد قبل بدء النظام",ref:x.ref,a:0,b:x.a,cur:x.cur})});R.push(...add)}
   return R.sort((x,y)=>(x.d||"").localeCompare(y.d||""))}
 function stmt(k,p){const R=stmtRows(k,p),curs=[...new Set(R.map(x=>x.cur))];if(k==="acct"&&!curs.length)curs.push(acCur(p));
   return curs.map(cur=>{let bal=k==="acct"?acOpen(p):0;const rows=[];let tA=0,tB=0;
