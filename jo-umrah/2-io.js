@@ -41,8 +41,10 @@ async function saveLists(msg){setSt("sv");try{if(db)await db.doc("settings/lists
 function logW(x,ref){const e={t:new Date().toISOString(),who:ME.id||"",x:String(x),ref:ref||""};LOGS.unshift(e);if(db)db.collection("logs").add(e).catch(()=>{})}
 function logE(o,x){(o.log=o.log||[]).push({t:new Date().toLocaleString("ar-EG"),x,who:ME.id||""});o.log=o.log.slice(-40)}
 function nextId(){const p=lists.gen.prefix||"JU",all=[...orders,...ST.trash],m=all.reduce((a,o)=>Math.max(a,parseInt(String(o.id).replace(/\D/g,""))||0),0);return p+"-"+String(m+1).padStart(4,"0")}
-async function freshId(){let id=nextId();if(!db)return id;const p=lists.gen.prefix||"JU";let k=parseInt(id.replace(/\D/g,""))||1;
-  for(let i=0;i<60;i++){try{const x=await db.collection("orders").doc(id).get(),y=await db.collection("trash").doc(id).get();if(!x.exists&&!y.exists)return id}catch(e){return id}k++;id=p+"-"+String(k).padStart(4,"0")}return id}
+/* no = رقم طلب المنصة: إن وُجد طلب حُفظ للتو من جهاز آخر بنفس الرقم تُرجع null (منع الاستيراد المكرر) */
+async function freshId(no){if(no&&orders.some(o=>o.plat&&o.plat.no===no))return null;let id=nextId();if(!db)return id;const p=lists.gen.prefix||"JU";let k=parseInt(id.replace(/\D/g,""))||1;
+  for(let i=0;i<60;i++){try{const x=await db.collection("orders").doc(id).get(),y=await db.collection("trash").doc(id).get();if(!x.exists&&!y.exists)return id;
+    const d=x.exists?x.data():y.data();if(no&&d&&d.plat&&d.plat.no===no)return null}catch(e){return id}k++;id=p+"-"+String(k).padStart(4,"0")}return id}
 async function trashOrder(id){const o=orders.find(x=>x.id===id);if(!o)return;
   if(!await ask(`نقل الطلب ${o.id} (${o.client||""}) إلى سلة المحذوفات؟\nيمكنك استرجاعه لاحقًا من الإعدادات ← سلة المحذوفات.\nلإخفائه من التقارير فقط غيّر حالته إلى «ملغي».`,{danger:1,ok:"نقل إلى السلة"}))return;
   const t={...clone(o),deletedAt:new Date().toISOString(),deletedBy:ME.id||""};

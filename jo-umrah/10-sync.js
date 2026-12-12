@@ -76,9 +76,9 @@ async function syncDlg(nw,chg,gone,total,trashed){trashed=trashed||[];
   r.ch.forEach(z=>{if(z.keys.includes("supplier")&&z.c.x.supNew&&!newSup.includes(z.c.x.supplier))newSup.push(z.c.x.supplier);if(z.keys.includes("marketer")&&z.c.x.mkNew&&!newMk.includes(z.c.x.marketer))newMk.push(z.c.x.marketer)});
   if(newSup.length||newMk.length){newSup.forEach(s=>{if(!lists.suppliers.includes(s)){lists.suppliers.push(s);(lists.meta.suppliers=lists.meta.suppliers||{})[s]={note:"أُضيف من مزامنة لافابل",cur:"EGP",company:((r.nw.concat(r.ch.map(z=>z.c.x))).find(x=>x.supplier===s)||{}).comp||""}}});
     newMk.forEach(s=>{if(!lists.marketers.includes(s)){lists.marketers.push(s);(lists.meta.marketers=lists.meta.marketers||{})[s]={note:"أُضيف من مزامنة لافابل"}}});await saveLists("مزامنة لافابل: إضافة أسماء جديدة إلى القوائم")}
-  for(const x of r.nw){const o=syncNewOrder(x,await freshId());logE(o,"استيراد من لافابل ("+x.no+")");if(await save(o,"مزامنة لافابل: طلب جديد "+o.id))a++}
+  let dup=0;for(const x of r.nw){const id=await freshId(x.no);if(!id){dup++;continue}const o=syncNewOrder(x,id);logE(o,"استيراد من لافابل ("+x.no+")");if(await save(o,"مزامنة لافابل: طلب جديد "+o.id))a++}
   for(const z of r.ch){if(await save(syncApply(z.c.o,z.c.x,z.keys),"مزامنة لافابل: تحديث "+z.c.o.id))u++}
-  toast("تمت المزامنة: "+a+" طلب جديد، "+u+" محدّث")}
+  toast("تمت المزامنة: "+a+" طلب جديد، "+u+" محدّث"+(dup?" · "+dup+" مستورد مسبقًا من جهاز آخر (لم يُكرر)":""))}
 
 /* ---------- إيصالات الدفع من المنصة ----------
    كل إيصال على المنصة = دفعة على طلبه (الدفع على أجزاء = عدة دفعات). يُربط بحركة كشف البنك

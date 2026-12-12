@@ -107,6 +107,9 @@ async def main():
           const a0=accounts().find(a=>a.a==='حساب توعية CIB').bal;await put('expenses',{id:'XNC',date:'2026-11-30',cat:'مسحوبات شادي الشخصية',amount:-500,cur:'EGP',rate:1,source:'حساب توعية CIB',pre:1,note:'غير نقدي'});await new Promise(r=>setTimeout(r,40));
           return[R.add,Math.round(accounts().find(a=>a.a==='حساب توعية CIB').bal-a0)]})()""")
         ok(r==[0,0],f"ignored platform receipts stay out; non-cash entries skip treasury {r}")
+        r=await ev("""(async()=>{const id=nextId();await db.collection('orders').doc(id).set({...B,id,client:'م',sale:1,cost:1,plat:{no:'PDUP'},payments:[]});
+          const a=await freshId('PDUP'),b=await freshId('POTHER');return[a,b&&b!==id]})()""")
+        ok(r==[None,True],f"import from a second device does not duplicate a platform order {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())
