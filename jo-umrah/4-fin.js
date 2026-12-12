@@ -111,9 +111,9 @@ function adjForm(mk,id){const x0=id?ST.adj.find(a=>a.id===id):null,x=x0?clone(x0
 function bindSt(){$("sk").onchange=e=>{F.stK=e.target.value;F.stP="";render()};const p=$("sp");if(p)p.onchange=e=>{F.stP=e.target.value;render()}}
 
 /* expenses */
-function fExp(){const L=ST.expenses.filter(x=>inRange(x.date||"")).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),tot=L.filter(x=>!isDraw(x)).reduce((a,x)=>a+expE(x),0),drw=L.filter(isDraw).reduce((a,x)=>a+expE(x),0),by=agg2(L,x=>x.cat),w=can("finW");
+function fExp(){const L=ST.expenses.filter(x=>inRange(x.date||"")).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),tot=L.filter(x=>!isOff(x)).reduce((a,x)=>a+expE(x),0),pre=L.filter(isPre).reduce((a,x)=>a+expE(x),0),drw=L.filter(isDraw).reduce((a,x)=>a+expE(x),0),by=agg2(L,x=>x.cat),w=can("finW");
   const spec={name:"المصروفات",title:"المصروفات التشغيلية",kpis:[["إجمالي المصروفات",tot]],cols:["التاريخ","الفئة","المبلغ","العملة","بالجنيه","الحساب","ملاحظات"],rows:L.map(x=>{const r=[x.date,x.cat,n(x.amount),CUR[cc(x.cur)],expE(x),x.source||"",x.note||""];r._ex=x.id;return r}),total:["الإجمالي","","","",tot,"",""]};
-  $("fin").innerHTML=`<div class="kg">${kpi("مصروفات الفترة",fm(tot),1,"","تُخصم من ربح الشركة")}${Math.abs(drw)>0.004?kpi("مسحوبات شادي الشخصية",fm(drw),0,"warn","من حساب الشركة — لا تُخصم من الربح"):""}${kpi("عدد البنود",L.length)}${kpi("أكبر فئة",by[0]?by[0].k:"—")}</div>
+  $("fin").innerHTML=`<div class="kg">${kpi("مصروفات الفترة",fm(tot),1,"","تُخصم من ربح الشركة")}${Math.abs(drw)>0.004?kpi("مسحوبات شادي الشخصية",fm(drw),0,"warn","من حساب الشركة — لا تُخصم من الربح"):""}${Math.abs(pre)>0.004?kpi("تسويات ما قبل النظام",fm(pre),0,"","تقفيل أكتوبر — ليست مصروف الفترة"):""}${kpi("عدد البنود",L.length)}${kpi("أكبر فئة",by[0]?by[0].k:"—")}</div>
   <div class="row" style="margin:10px 0"><b>بنود المصروفات</b><div class="row">${w?'<button class="btn" id="exA">＋ مصروف</button>':""}<button class="btn g" id="exX">Excel</button><button class="btn s" id="exP">PDF</button></div></div>
   ${table([...(w?["إجراءات"]:[]),...spec.cols],spec.rows.map(r=>w?[{h:`<span class="ac"><button class="ib" data-xe="${r._ex}">✎</button><button class="ib d" data-xd="${r._ex}">🗑</button></span>`,t:""},...r]:r),w?["",...spec.total]:spec.total)}
   ${sep("حسب الفئة (ج.م)")}<div class="card">${bars(by.map(x=>({l:x.k,v:x.v})))}</div>`;

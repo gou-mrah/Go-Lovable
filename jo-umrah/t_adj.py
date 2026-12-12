@@ -100,6 +100,8 @@ async def main():
         ok(r==["نقل ومواصلات","SAR","SAR",725],f"transport orders import in SAR with SAR commission {r}")
         r=await ev("""(()=>{const nov={date:'2026-11-20'},dec={date:'2026-12-02'};return[(nov.date||'')<=syncLock(),(dec.date||'')<=syncLock()]})()""")
         ok(r==[True,False],f"sync lock covers paper-reconciled November only {r}")
+        r=await ev("""(async()=>{F.from='';F.to='';const n0=joNet(S(filt()));await put('expenses',{id:'XP1',date:'2026-11-01',cat:'تسويات ما قبل النظام',amount:1000,cur:'EGP',rate:1,source:'حساب توعية CIB',note:'عمولات أكتوبر'});await new Promise(r=>setTimeout(r,60));return Math.round(n0-joNet(S(filt())))})()""")
+        ok(r==0,f"pre-system settlements leave cash but not this period's profit {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())

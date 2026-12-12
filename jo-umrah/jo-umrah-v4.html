@@ -253,7 +253,9 @@ const expE=x=>conv(x.amount,x.cur,"EGP",n(x.rate)||n(lists.fx.rate));
 const isDraw=x=>/مسحوبات/.test((x&&x.cat)||"");
 /* نصيب شادي = ربح جو عمرة؛ مسحوباته الشخصية تُخصم منه */
 const OWNER=()=>String((lists.gen||{}).ownerName||"شادي"),drawSum=()=>ST.expenses.filter(x=>inRange(x.date||"")&&isDraw(x)).reduce((a,x)=>a+expE(x),0);
-const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&!isDraw(x)),DRWF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&isDraw(x));
+/* «تسويات ما قبل النظام»: فلوس خرجت في نوفمبر لتقفيل أكتوبر (عمولات/موردين) — نقد حقيقي لكنها ليست مصروف الفترة */
+const isPre=x=>/قبل النظام/.test((x&&x.cat)||""),isOff=x=>isDraw(x)||isPre(x);
+const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&!isOff(x)),DRWF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&isDraw(x));
 /* مكافآت (+) وخصومات (−) المسوقين بالجنيه: المكافأة تزيد مستحقه وتنقص صافي ربح الشركة، والخصم بالعكس */
 /* «ربح جو عمرة» بطاقة واحدة = نصيب الشركة من الطلبات ± فروق العملة − المصروفات − صافي مكافآت المسوقين */
 const joNet=T=>T.jo+T.fxd+sf()-EXPF().reduce((a,x)=>a+expE(x),0)-adjSum();
@@ -609,9 +611,9 @@ function adjForm(mk,id){const x0=id?ST.adj.find(a=>a.id===id):null,x=x0?clone(x0
 function bindSt(){$("sk").onchange=e=>{F.stK=e.target.value;F.stP="";render()};const p=$("sp");if(p)p.onchange=e=>{F.stP=e.target.value;render()}}
 
 /* expenses */
-function fExp(){const L=ST.expenses.filter(x=>inRange(x.date||"")).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),tot=L.filter(x=>!isDraw(x)).reduce((a,x)=>a+expE(x),0),drw=L.filter(isDraw).reduce((a,x)=>a+expE(x),0),by=agg2(L,x=>x.cat),w=can("finW");
+function fExp(){const L=ST.expenses.filter(x=>inRange(x.date||"")).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),tot=L.filter(x=>!isOff(x)).reduce((a,x)=>a+expE(x),0),pre=L.filter(isPre).reduce((a,x)=>a+expE(x),0),drw=L.filter(isDraw).reduce((a,x)=>a+expE(x),0),by=agg2(L,x=>x.cat),w=can("finW");
   const spec={name:"المصروفات",title:"المصروفات التشغيلية",kpis:[["إجمالي المصروفات",tot]],cols:["التاريخ","الفئة","المبلغ","العملة","بالجنيه","الحساب","ملاحظات"],rows:L.map(x=>{const r=[x.date,x.cat,n(x.amount),CUR[cc(x.cur)],expE(x),x.source||"",x.note||""];r._ex=x.id;return r}),total:["الإجمالي","","","",tot,"",""]};
-  $("fin").innerHTML=`<div class="kg">${kpi("مصروفات الفترة",fm(tot),1,"","تُخصم من ربح الشركة")}${Math.abs(drw)>0.004?kpi("مسحوبات شادي الشخصية",fm(drw),0,"warn","من حساب الشركة — لا تُخصم من الربح"):""}${kpi("عدد البنود",L.length)}${kpi("أكبر فئة",by[0]?by[0].k:"—")}</div>
+  $("fin").innerHTML=`<div class="kg">${kpi("مصروفات الفترة",fm(tot),1,"","تُخصم من ربح الشركة")}${Math.abs(drw)>0.004?kpi("مسحوبات شادي الشخصية",fm(drw),0,"warn","من حساب الشركة — لا تُخصم من الربح"):""}${Math.abs(pre)>0.004?kpi("تسويات ما قبل النظام",fm(pre),0,"","تقفيل أكتوبر — ليست مصروف الفترة"):""}${kpi("عدد البنود",L.length)}${kpi("أكبر فئة",by[0]?by[0].k:"—")}</div>
   <div class="row" style="margin:10px 0"><b>بنود المصروفات</b><div class="row">${w?'<button class="btn" id="exA">＋ مصروف</button>':""}<button class="btn g" id="exX">Excel</button><button class="btn s" id="exP">PDF</button></div></div>
   ${table([...(w?["إجراءات"]:[]),...spec.cols],spec.rows.map(r=>w?[{h:`<span class="ac"><button class="ib" data-xe="${r._ex}">✎</button><button class="ib d" data-xd="${r._ex}">🗑</button></span>`,t:""},...r]:r),w?["",...spec.total]:spec.total)}
   ${sep("حسب الفئة (ج.م)")}<div class="card">${bars(by.map(x=>({l:x.k,v:x.v})))}</div>`;
@@ -732,7 +734,7 @@ function report(k,list){const T=S(list),EX=EXPF(),ex=EX.reduce((a,x)=>a+expE(x),
     chart:{t:"مبيعات كل خدمة (ج.م)",items:g.map(x=>({l:x.k,v:x.sale}))},
     cols:["الخدمة","الطلبات","المعتمرون","المبيعات","التكلفة","الربح الكلي","ربح جو عمرة","هامش الربح","نسبة من المبيعات"],rows:g.map(x=>[x.k,x.n,x.pax,x.sale,x.cost,x.profit,x.jo,pct(x.profit,x.sale),pct(x.sale,T.sale)]),total:["الإجمالي",T.n,T.pax,T.sale,T.cost,T.profit,T.jo,pct(T.profit,T.sale),"100%"]}}
   if(k==="cmp"){const all=VO().filter(LIVE),end=(F.to||today()).slice(0,7),ms=[];for(let i=11;i>=0;i--)ms.push(addM(end,-i));
-    const st=m=>S(all.filter(o=>(o.date||"").startsWith(m))),exm=m=>ST.expenses.filter(x=>(x.date||"").startsWith(m)&&!isDraw(x)).reduce((a,x)=>a+expE(x),0),ch=(a,b)=>b?((a-b)/Math.abs(b)*100).toFixed(1)+"%":"—";
+    const st=m=>S(all.filter(o=>(o.date||"").startsWith(m))),exm=m=>ST.expenses.filter(x=>(x.date||"").startsWith(m)&&!isOff(x)).reduce((a,x)=>a+expE(x),0),ch=(a,b)=>b?((a-b)/Math.abs(b)*100).toFixed(1)+"%":"—";
     const rows=ms.map(m=>{const x=st(m),p=st(addM(m,-1)),y=st(addM(m,-12)),e=exm(m);return[mAr(m),x.n,x.sale,ch(x.sale,p.sale),y.sale,ch(x.sale,y.sale),x.jo,x.jo+x.fxd+sf(m)-e-adjSum(undefined,m)]});
     const cur=st(end),prev=st(addM(end,-1)),ly=st(addM(end,-12));
     return{name:"المقارنات",title:"مقارنة الأشهر والمواسم",sub:"آخر 12 شهرًا حتى "+mAr(end),kpis:[K("مبيعات "+mAr(end),cur.sale),K("مقابل الشهر السابق",ch(cur.sale,prev.sale),cur.sale>=prev.sale?"ok":"bad",1),K("مقابل نفس الشهر العام الماضي",ch(cur.sale,ly.sale),cur.sale>=ly.sale?"ok":"bad",1)],

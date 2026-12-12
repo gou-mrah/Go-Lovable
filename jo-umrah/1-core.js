@@ -104,7 +104,9 @@ const expE=x=>conv(x.amount,x.cur,"EGP",n(x.rate)||n(lists.fx.rate));
 const isDraw=x=>/مسحوبات/.test((x&&x.cat)||"");
 /* نصيب شادي = ربح جو عمرة؛ مسحوباته الشخصية تُخصم منه */
 const OWNER=()=>String((lists.gen||{}).ownerName||"شادي"),drawSum=()=>ST.expenses.filter(x=>inRange(x.date||"")&&isDraw(x)).reduce((a,x)=>a+expE(x),0);
-const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&!isDraw(x)),DRWF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&isDraw(x));
+/* «تسويات ما قبل النظام»: فلوس خرجت في نوفمبر لتقفيل أكتوبر (عمولات/موردين) — نقد حقيقي لكنها ليست مصروف الفترة */
+const isPre=x=>/قبل النظام/.test((x&&x.cat)||""),isOff=x=>isDraw(x)||isPre(x);
+const EXPF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&!isOff(x)),DRWF=()=>ST.expenses.filter(x=>inRange(x.date||"")&&isDraw(x));
 /* مكافآت (+) وخصومات (−) المسوقين بالجنيه: المكافأة تزيد مستحقه وتنقص صافي ربح الشركة، والخصم بالعكس */
 /* «ربح جو عمرة» بطاقة واحدة = نصيب الشركة من الطلبات ± فروق العملة − المصروفات − صافي مكافآت المسوقين */
 const joNet=T=>T.jo+T.fxd+sf()-EXPF().reduce((a,x)=>a+expE(x),0)-adjSum();
