@@ -98,6 +98,8 @@ async def main():
         ok(r==[100,400,1],f"partner drawings leave cash but not profit; admin subscriptions reduce profit {r}")
         r=await ev("""(()=>{lists.fx.rate=14.5;const o=syncNewOrder(syncMap({order_number:'T1',order_date:'2026-12-04',customer_name:'x',section:'transport',status:'confirmed',selling_price:600,cost_price:500,marketer_commission:50,platform_net:50,adults_count:2,supplier_name:'',marketer_name:''}),'GU-9');return[o.service,o.saleCur,o.costCur,o.mkFix]})()""")
         ok(r==["نقل ومواصلات","SAR","SAR",725],f"transport orders import in SAR with SAR commission {r}")
+        r=await ev("""(()=>{const nov={date:'2026-11-20'},dec={date:'2026-12-02'};return[(nov.date||'')<=syncLock(),(dec.date||'')<=syncLock()]})()""")
+        ok(r==[True,False],f"sync lock covers paper-reconciled November only {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())
