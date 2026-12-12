@@ -281,7 +281,7 @@ const acOpen=a=>acKind(a)==="pr"?0:n(acMeta(a).open);
 function moves(){const m=[],fx=n(lists.fx.rate);
   const add=(a,d,amt,cur,rate,desc,ref,kind,t,o,w)=>{a=a||UNK;const r=n(rate)||fx;m.push({a,d:d||"",v:conv(amt,cur,acCur(a),r),e:conv(amt,cur,"EGP",r),desc,ref:ref||"",kind,t,o,w})};
   orders.forEach(o=>(o.payments||[]).forEach(p=>{const s=CASH[p.type];if(s&&!p.pre)add(p.source,p.date,s*n(p.amount),p.cur,n(p.rate)||rt(o),PT[p.type]+" · "+(o.client||""),o.id,"pay")}));
-  ST.expenses.forEach(x=>add(x.source,x.date,-n(x.amount),x.cur,x.rate,"مصروف: "+x.cat+(x.note?" — "+x.note:""),"","exp"));
+  ST.expenses.forEach(x=>!x.pre&&add(x.source,x.date,-n(x.amount),x.cur,x.rate,"مصروف: "+x.cat+(x.note?" — "+x.note:""),"","exp"));
   ST.bulk.forEach(b=>{const cr=n(b.credit);if(cr>0.004&&!b.pre)add(b.source,b.date,-cr,b.cur,b.rate,"دفعة مقدّمة غير مخصصة لـ "+(b.party||""),b.id,"bulk")});
   ST.transfers.forEach(t=>{add(t.from,t.date,-n(t.amount),acCur(t.from),1,"تحويل إلى "+t.to+(t.note?" — "+t.note:""),t.id,"tf",t,t.to,n(t.amountTo));add(t.to,t.date,n(t.amountTo),acCur(t.to),1,"تحويل من "+t.from+(t.note?" — "+t.note:""),t.id,"tf",t,t.from,n(t.amount))});
   return m.sort((a,b)=>a.d.localeCompare(b.d))}
@@ -1394,7 +1394,7 @@ function payMap(r,kind){const a=n(r.amount),neg=a<0;let type;
 function payPlan(P){const byNo=new Map(orders.filter(o=>o.plat&&o.plat.no).map(o=>[o.plat.no,o])),LK=bkLinkedKeys(),used=new Set();
   const lines=bkLines().filter(l=>l.st!=="ign"&&l.st!=="lk"&&!LK.has(l.k)),plan=new Map();let add=0,adopt=0,link=0,pre=0,miss=0;
   P.forEach(x=>{const o=byNo.get(x.no);if(!o){miss++;return}const pays=(plan.get(o.id)||{o,pays:clone(o.payments||[])}),L=pays.pays;plan.set(o.id,pays);
-    if(L.some(p=>p.pid===x.pid))return;
+    if(L.some(p=>p.pid===x.pid)||(o.pidIgn||[]).includes(x.pid))return;/* pidIgn: إيصال منصة ثبت أنه مكرر أو خاطئ — لا يُعاد استيراده */
     /* دفعة مسجّلة يدويًا أو من كشف البنك بنفس النوع والمبلغ وقريبة التاريخ = نفس الإيصال */
     const same=L.filter(p=>!p.pid&&p.type===x.type&&Math.abs(n(p.amount)-x.amount)<=1&&(!x.date||!p.date||dayDiff(p.date,x.date)<=7)).sort((a,b)=>dayDiff(a.date||x.date,x.date)-dayDiff(b.date||x.date,x.date))[0];
     if(same){same.pid=x.pid;adopt++;pays.ch=1;return}

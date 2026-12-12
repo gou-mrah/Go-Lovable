@@ -92,7 +92,7 @@ function payMap(r,kind){const a=n(r.amount),neg=a<0;let type;
 function payPlan(P){const byNo=new Map(orders.filter(o=>o.plat&&o.plat.no).map(o=>[o.plat.no,o])),LK=bkLinkedKeys(),used=new Set();
   const lines=bkLines().filter(l=>l.st!=="ign"&&l.st!=="lk"&&!LK.has(l.k)),plan=new Map();let add=0,adopt=0,link=0,pre=0,miss=0;
   P.forEach(x=>{const o=byNo.get(x.no);if(!o){miss++;return}const pays=(plan.get(o.id)||{o,pays:clone(o.payments||[])}),L=pays.pays;plan.set(o.id,pays);
-    if(L.some(p=>p.pid===x.pid))return;
+    if(L.some(p=>p.pid===x.pid)||(o.pidIgn||[]).includes(x.pid))return;/* pidIgn: إيصال منصة ثبت أنه مكرر أو خاطئ — لا يُعاد استيراده */
     /* دفعة مسجّلة يدويًا أو من كشف البنك بنفس النوع والمبلغ وقريبة التاريخ = نفس الإيصال */
     const same=L.filter(p=>!p.pid&&p.type===x.type&&Math.abs(n(p.amount)-x.amount)<=1&&(!x.date||!p.date||dayDiff(p.date,x.date)<=7)).sort((a,b)=>dayDiff(a.date||x.date,x.date)-dayDiff(b.date||x.date,x.date))[0];
     if(same){same.pid=x.pid;adopt++;pays.ch=1;return}

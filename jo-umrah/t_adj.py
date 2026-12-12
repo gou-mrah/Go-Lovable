@@ -102,6 +102,11 @@ async def main():
         ok(r==[True,False],f"sync lock covers paper-reconciled November only {r}")
         r=await ev("""(async()=>{F.from='';F.to='';const n0=joNet(S(filt()));await put('expenses',{id:'XP1',date:'2026-11-01',cat:'تسويات ما قبل النظام',amount:1000,cur:'EGP',rate:1,source:'حساب توعية CIB',note:'عمولات أكتوبر'});await new Promise(r=>setTimeout(r,60));return Math.round(n0-joNet(S(filt())))})()""")
         ok(r==0,f"pre-system settlements leave cash but not this period's profit {r}")
+        r=await ev("""(async()=>{await save({...B,id:'GU-0501',client:'د',sale:1000,cost:500,plat:{no:'PZ'},pidIgn:['op77'],payments:[]});await new Promise(r=>setTimeout(r,40));
+          const R=payPlan([payMap({id:77,no:'PZ',amount:1000,cur:'EGP',d:'2026-11-10',m:'cash',t:'platform'},'op')]);
+          const a0=accounts().find(a=>a.a==='حساب توعية CIB').bal;await put('expenses',{id:'XNC',date:'2026-11-30',cat:'مسحوبات شادي الشخصية',amount:-500,cur:'EGP',rate:1,source:'حساب توعية CIB',pre:1,note:'غير نقدي'});await new Promise(r=>setTimeout(r,40));
+          return[R.add,Math.round(accounts().find(a=>a.a==='حساب توعية CIB').bal-a0)]})()""")
+        ok(r==[0,0],f"ignored platform receipts stay out; non-cash entries skip treasury {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())

@@ -132,7 +132,7 @@ const acOpen=a=>acKind(a)==="pr"?0:n(acMeta(a).open);
 function moves(){const m=[],fx=n(lists.fx.rate);
   const add=(a,d,amt,cur,rate,desc,ref,kind,t,o,w)=>{a=a||UNK;const r=n(rate)||fx;m.push({a,d:d||"",v:conv(amt,cur,acCur(a),r),e:conv(amt,cur,"EGP",r),desc,ref:ref||"",kind,t,o,w})};
   orders.forEach(o=>(o.payments||[]).forEach(p=>{const s=CASH[p.type];if(s&&!p.pre)add(p.source,p.date,s*n(p.amount),p.cur,n(p.rate)||rt(o),PT[p.type]+" · "+(o.client||""),o.id,"pay")}));
-  ST.expenses.forEach(x=>add(x.source,x.date,-n(x.amount),x.cur,x.rate,"مصروف: "+x.cat+(x.note?" — "+x.note:""),"","exp"));
+  ST.expenses.forEach(x=>!x.pre&&add(x.source,x.date,-n(x.amount),x.cur,x.rate,"مصروف: "+x.cat+(x.note?" — "+x.note:""),"","exp"));
   ST.bulk.forEach(b=>{const cr=n(b.credit);if(cr>0.004&&!b.pre)add(b.source,b.date,-cr,b.cur,b.rate,"دفعة مقدّمة غير مخصصة لـ "+(b.party||""),b.id,"bulk")});
   ST.transfers.forEach(t=>{add(t.from,t.date,-n(t.amount),acCur(t.from),1,"تحويل إلى "+t.to+(t.note?" — "+t.note:""),t.id,"tf",t,t.to,n(t.amountTo));add(t.to,t.date,n(t.amountTo),acCur(t.to),1,"تحويل من "+t.from+(t.note?" — "+t.note:""),t.id,"tf",t,t.from,n(t.amount))});
   return m.sort((a,b)=>a.d.localeCompare(b.d))}
