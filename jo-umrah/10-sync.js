@@ -1,6 +1,6 @@
 /* ---------- Lovable sync (read-only: SELECT only) ---------- */
 const SYNC={pid:"762619ab-e347-4ef9-bd55-2716cbc572f1",floor:"2000-01-01",busy:0};
-const SYNC_SV={umrah:"برنامج عمرة",visa:"إصدار تأشيرة",flight:"حجز طيران",train:"حجز قطار الحرمين",other:"خدمة أخرى"};
+const SYNC_SV={umrah:"برنامج عمرة",visa:"إصدار تأشيرة",flight:"حجز طيران",train:"حجز قطار الحرمين",transport:"نقل ومواصلات",other:"خدمة أخرى"};
 const SYNC_ST={pending:"جديد",confirmed:"مؤكد",completed:"مكتمل",cancelled:"ملغي",canceled:"ملغي"};
 const syncFrom=()=>{const g=String(lists.gen.syncFrom||"");return /^\d{4}-\d{2}-\d{2}$/.test(g)&&g>SYNC.floor?g:SYNC.floor};
 const syncSql=()=>"SELECT o.id, o.order_number, o.order_date, o.customer_name, o.customer_phone, o.section, o.description, o.status, o.payment_status, o.selling_price, o.cost_price, o.marketer_commission, o.platform_net, o.amount_paid, o.adults_count, o.children_count, o.infants_count, o.updated_at, s.name_ar AS supplier_name, s.company_name AS supplier_company, m.full_name AS marketer_name FROM sales_orders o LEFT JOIN suppliers s ON s.id=o.supplier_id LEFT JOIN marketers m ON m.id=o.marketer_id WHERE o.order_date >= '"+syncFrom()+"' ORDER BY o.order_date, o.created_at";
@@ -18,11 +18,12 @@ function syncMap(r){const sale=n(r.selling_price),cost=n(r.cost_price),comm=n(r.
   return{no:String(r.order_number),date:String(r.order_date).slice(0,10),client:String(r.customer_name||"").trim(),phone:syncPhone(r.customer_phone),
     service:SYNC_SV[r.section]||"خدمة أخرى",supplier:sup.name,supNew:sup.isNew&&!!sup.name,comp:String(r.supplier_company||'').trim(),marketer:mk.name,mkNew:mk.isNew&&!!mk.name,
     sale,cost,comm,net,joPct:profit>0?r2(net/profit*100):100,pax:Math.max(1,n(r.adults_count)+n(r.children_count)+n(r.infants_count)),
-    status:SYNC_ST[String(r.status).toLowerCase()]||"جديد",raw:String(r.status||""),paid:n(r.amount_paid),pay:String(r.payment_status||""),upd:String(r.updated_at||""),desc:String(r.description||"").trim()}}
+    sar:String(r.section)==="transport",status:SYNC_ST[String(r.status).toLowerCase()]||"جديد",raw:String(r.status||""),paid:n(r.amount_paid),pay:String(r.payment_status||""),upd:String(r.updated_at||""),desc:String(r.description||"").trim()}}
 function syncNewOrder(x,id){if(!x.supplier){const d=defSup({service:x.service,desc:x.desc});if(d)x={...x,supplier:d,supNew:false}}const note=x.desc+(x.supplier?"":" ⚠️ ملاحظة: المورد غير محدد على المنصة — حدّده من تعديل الطلب"),meta={note};if(!x.supplier)meta.alert="المورد والتكلفة غير محددين";
   const o={id,date:x.date,client:x.client,phone:x.phone,service:x.service,supplier:x.supplier,marketer:x.marketer,sale:x.sale,cost:x.cost,saleCur:"EGP",costCur:"EGP",rate:n(lists.fx.rate),joPct:x.joPct,pax:x.pax,status:x.status,meta,payments:[],travelers:[],files:[],rseq:0,
     plat:{no:x.no,paid:x.paid,status:x.pay,st:x.raw,comm:x.comm,net:x.net,sale:x.sale,cost:x.cost,upd:x.upd}};
-  if(x.comm>0)o.mkFix=x.comm;return o}
+  /* التنقلات في السعودية: الأسعار والعمولة على المنصة بالريال */
+  if(x.sar){o.saleCur="SAR";o.costCur="SAR";if(x.comm>0)o.mkFix=r2(x.comm*o.rate)}else if(x.comm>0)o.mkFix=x.comm;return o}
 function syncDiff(o,x){const d=[],add=(k,l,a,b,on)=>{if(String(a)!==String(b))d.push({k,l,a,b,on})};
   const pl=o.plat||{},kept=(k)=>pl[k]==null||r2(n(pl[k]))===r2(n(o[k]));/* unchecked if edited locally since last sync */
   add("sale","سعر البيع",r2(n(o.sale)),r2(x.sale),kept("sale"));add("cost","التكلفة",r2(n(o.cost)),r2(x.cost),kept("cost"));

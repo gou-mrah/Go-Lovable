@@ -96,6 +96,8 @@ async def main():
           await put('expenses',{id:'XD2',date:'2026-11-30',cat:'اشتراكات إدارية',amount:100,cur:'EGP',rate:1,source:'حساب توعية CIB',note:'GoDaddy'});await new Promise(r=>setTimeout(r,60));
           return[Math.round(n0-joNet(S(filt()))),Math.round(a0-accounts().find(a=>a.a==='حساب توعية CIB').bal),DRWF().length]})()""")
         ok(r==[100,400,1],f"partner drawings leave cash but not profit; admin subscriptions reduce profit {r}")
+        r=await ev("""(()=>{lists.fx.rate=14.5;const o=syncNewOrder(syncMap({order_number:'T1',order_date:'2026-12-04',customer_name:'x',section:'transport',status:'confirmed',selling_price:600,cost_price:500,marketer_commission:50,platform_net:50,adults_count:2,supplier_name:'',marketer_name:''}),'GU-9');return[o.service,o.saleCur,o.costCur,o.mkFix]})()""")
+        ok(r==["نقل ومواصلات","SAR","SAR",725],f"transport orders import in SAR with SAR commission {r}")
         await b.close()
     print("ERRORS:",errs or "none");print("FAILS:",fails or "none")
 asyncio.run(main())
